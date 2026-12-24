@@ -1,0 +1,11 @@
+step_number,step_type,cleaning_operation,rows_before,rows_affected,rows_removed,rows_after,reason,validation_result
+1,Ingestion,Load raw orders.csv (read-only),340249,0,0,340249,Preserve untouched source data and baseline schema,PASS (15 columns loaded)
+2,Deduplication,Remove exact duplicate rows,340249,1133,1133,339116,Eliminate identical re-ingested copies across all 15 columns,"PASS (1,133 removed)"
+3,Transformation,Standardise city names to canonical dimension values,339116,102281,0,339116,"Fix casing, whitespace, aliases, and abbreviations across 13 raw labels","PASS (0 unmapped, 0 store mismatches, 4 canonical cities)"
+4,Transformation,Standardise timestamps to Asia/Kolkata (IST),339116,102044,0,339116,Convert legacy_pos UTC timestamps (+05:30) and localise naive app timestamps,"PASS (0 NaT; 17,677 night/day flips corrected)"
+5,Deduplication,Remove equivalent near-duplicate order_id rows,339116,2569,2569,336547,Remove re-ingested copies differing only in raw formatting/source_system,PASS (0 conflicting business fields; order_id unique)
+6,Exclusion,Exclude test orders (is_test == True),336547,900,900,335647,Remove QA/test transactions that pollute KPIs and break customer joins,PASS (0 abnormal discounts remaining)
+7,Exclusion,Separate DELIVERED orders (exclude CANCELLED & hold REFUNDED),335647,18666,18666,316981,Keep one row per delivered order; reconcile refunds separately,PASS (0 missing delivered_minutes)
+8,Refund reconciliation,Attribute aggregated refunds to original delivered orders,316981,10005,0,316981,Link -R refunds to original orders for Net GMV without losing original date/city,"PASS (0 unmatched, total=3,374,553.45 INR, 0 row multiplication)"
+9,Transformation,"Engineer calendar, night/day, launch, on-time & rider-band features",316981,316981,0,316981,Standardise analytical flags independent of rider cost bands,PASS (all required columns created)
+10,Transformation,Join store night_enabled and experiment assignment,316981,316981,0,316981,Enrich delivered orders with store & experiment attributes (many-to-one),"PASS (0 unmatched stores=0, customers=0, experiment=0)"
