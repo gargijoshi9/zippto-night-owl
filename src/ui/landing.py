@@ -159,7 +159,14 @@ def render_landing_page(theme_name: str = "dark") -> None:
             )
 
     with hero_r:
-        st.markdown(_midnight_visual_svg(theme_name), unsafe_allow_html=True)
+        import base64
+        svg_bytes = _midnight_visual_svg(theme_name).strip().encode("utf-8")
+        b64 = base64.b64encode(svg_bytes).decode("ascii")
+        st.markdown(
+            f'<img src="data:image/svg+xml;base64,{b64}" alt="Midnight delivery window visual" '
+            f'style="width:100%;height:auto;display:block;border-radius:22px;" />',
+            unsafe_allow_html=True,
+        )
 
     st.markdown("<div style='height:26px;'></div>", unsafe_allow_html=True)
 

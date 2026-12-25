@@ -648,8 +648,8 @@ def render_unit_economics(
                 )
             )
             fig_wf.add_hline(y=0, line_dash="dash", line_color=sem["muted"])
-            apply_chart_theme(fig_wf, height=320, theme_name=theme_name)
             fig_wf.update_layout(margin=dict(l=12, r=12, t=22, b=14), yaxis_title="INR / order", showlegend=False)
+            apply_chart_theme(fig_wf, height=320, theme_name=theme_name)
             st.plotly_chart(fig_wf, use_container_width=True, config={"displayModeBar": False})
 
     with col2:
@@ -699,7 +699,6 @@ def render_unit_economics(
                 ),
                 secondary_y=True,
             )
-            apply_chart_theme(fig_hr, height=320, theme_name=theme_name)
             fig_hr.update_layout(
                 margin=dict(l=12, r=12, t=22, b=14),
                 legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
@@ -707,6 +706,7 @@ def render_unit_economics(
             )
             fig_hr.update_yaxes(title_text="Orders", secondary_y=False)
             fig_hr.update_yaxes(title_text="₹ / order", tickprefix="₹", secondary_y=True)
+            apply_chart_theme(fig_hr, height=320, theme_name=theme_name)
             st.plotly_chart(fig_hr, use_container_width=True, config={"displayModeBar": False})
 
     # Row 2: Store profitability (break-even grouped by city)
@@ -1491,8 +1491,8 @@ def render_data_quality_sql(full_data: dict[str, Any], theme_name: str = "dark")
                     totals={"marker": {"color": sem["night"]}},
                 )
             )
-            apply_chart_theme(fig_clean, height=300, theme_name=theme_name)
             fig_clean.update_layout(margin=dict(l=12, r=12, t=22, b=14), yaxis_title="Rows", showlegend=False)
+            apply_chart_theme(fig_clean, height=300, theme_name=theme_name)
             st.plotly_chart(fig_clean, use_container_width=True, config={"displayModeBar": False})
 
         # Five compact issue cards (raw vs sequential counts clearly separated)
