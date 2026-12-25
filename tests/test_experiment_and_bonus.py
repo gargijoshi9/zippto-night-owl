@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -68,6 +70,8 @@ def test_customer_behaviour_observational_and_causal(beh_res: dict) -> None:
 def test_forecast_calendar_rolling_cv_and_horizon(fc_res: dict) -> None:
     hist = fc_res["history"]
     fc = fc_res["forecast_daily"]
+    wk = fc_res["forecast_weekly"]
+    tot = fc_res["total_summary"]
     cv = fc_res["model_comparison"]
 
     assert len(hist) == 56
@@ -75,6 +79,13 @@ def test_forecast_calendar_rolling_cv_and_horizon(fc_res: dict) -> None:
     assert (fc["lower_95"] <= fc["forecast_orders"]).all()
     assert (fc["forecast_orders"] <= fc["upper_95"]).all()
     assert cv["wape_pct"].is_monotonic_increasing
+
+    # Joint 28-day PI must be strictly narrower than naive sum of daily PIs
+    naive_width = float((fc["upper_95"] - fc["lower_95"]).sum())
+    joint_width = float(tot["total_upper_95"] - tot["total_lower_95"])
+    assert joint_width < naive_width
+    assert len(wk) == 4
+    assert fc_res["breakeven_daily_operational"] == math.ceil(fc_res["breakeven_daily_continuous"])
 
 
 def test_rolling_cv_no_future_leakage_on_synthetic_series() -> None:

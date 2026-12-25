@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 from typing import Any
 
@@ -74,10 +75,14 @@ def format_inr(value: float, decimals: int = 2, compact: bool = False) -> str:
     return f"{sign}₹{format_indian_number(abs_val, decimals=decimals)}"
 
 
-def format_p_value(p: float) -> str:
+def format_p_value(p: float, is_deterministic: bool = False) -> str:
     """Format extremely small p-values cleanly without displaying p = 0."""
+    if is_deterministic:
+        return "Deterministic (no variance)"
     if pd.isna(p):
         return "—"
+    if p == 0.0 or p < 1e-100:
+        return "< 0.001"
     if p < 1e-4:
         return f"{p:.2e}"
     if p < 0.001:
@@ -124,6 +129,8 @@ def load_dashboard_data() -> dict[str, Any]:
         "fc_history": pd.read_parquet(proc / "night_demand_history.parquet"),
         "fc_comparison": pd.read_parquet(proc / "forecast_model_comparison.parquet"),
         "fc_28d": pd.read_parquet(proc / "night_demand_forecast_28d.parquet"),
+        "fc_weekly": pd.read_parquet(proc / "forecast_weekly_28d.parquet"),
+        "fc_total": pd.read_parquet(proc / "forecast_total_28d.parquet"),
         "answer_table": pd.read_csv(reports / "answer_table.csv"),
         "stores": pd.read_csv(raw / "stores.csv"),
         "cost_rider": pd.read_csv(raw / "cost_rider_by_hour.csv"),
@@ -210,9 +217,14 @@ def run_interactive_simulation(
     sim_contrib = sim_net_rev - sim_rider - sim_pkg - sim_fixed
 
     avg_pre_fixed_sim = (sim_net_rev - sim_rider - sim_pkg) / sim_orders if sim_orders > 0 else 0.0
-    # 16 enabled stores * 56 nights = 896 store-nights
-    breakeven_orders = (sim_fixed / avg_pre_fixed_sim) if avg_pre_fixed_sim > 0 else np.nan
-    remaining_gap = (breakeven_orders - sim_orders) if not np.isnan(breakeven_orders) else np.nan
+    breakeven_orders_cont = (sim_fixed / avg_pre_fixed_sim) if avg_pre_fixed_sim > 0 else np.nan
+    breakeven_orders_op = math.ceil(breakeven_orders_cont) if not np.isnan(breakeven_orders_cont) else np.nan
+    if np.isnan(breakeven_orders_cont):
+        remaining_gap = np.nan
+    elif sim_contrib >= 0:
+        remaining_gap = 0
+    else:
+        remaining_gap = max(0, math.ceil(breakeven_orders_cont - sim_orders))
 
     return {
         "base_orders": base_orders,

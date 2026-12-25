@@ -190,7 +190,10 @@ def compute_experiment_kpis(
             "rel_lift_pct": round(rel_lift, 2),
             "ci_95_low": round(ci_low, 4),
             "ci_95_high": round(ci_high, 4),
+            "rel_ci_95_low": round(ci_low / float(c_v.mean()) * 100.0, 2) if c_v.mean() != 0 else np.nan,
+            "rel_ci_95_high": round(ci_high / float(c_v.mean()) * 100.0, 2) if c_v.mean() != 0 else np.nan,
             "p_value": float(p_val),
+            "is_deterministic": False,
             "stat_sig_5pct": bool(p_val < 0.05),
         })
 
@@ -210,7 +213,10 @@ def compute_experiment_kpis(
         "rel_lift_pct": round(act_diff / float(c_act.mean()) * 100.0, 2),
         "ci_95_low": round(act_ci_l, 4),
         "ci_95_high": round(act_ci_h, 4),
+        "rel_ci_95_low": round(act_ci_l / float(c_act.mean()) * 100.0, 2),
+        "rel_ci_95_high": round(act_ci_h / float(c_act.mean()) * 100.0, 2),
         "p_value": float(act_p),
+        "is_deterministic": False,
         "stat_sig_5pct": bool(act_p < 0.05),
     })
 
@@ -224,10 +230,14 @@ def compute_experiment_kpis(
         c_o = post_night.loc[post_night["experiment_group"] == "control", col].to_numpy()
         diff = float(t_o.mean() - c_o.mean())
         rel_lift = (diff / float(c_o.mean()) * 100.0) if c_o.mean() != 0 else np.nan
-        # Customer-clustered p-value via customer-level means weighted or cluster bootstrap SE
-        ci_l, ci_h = _cluster_bootstrap_ratio_ci(post_night, col, n_boot=min(n_boot, 1000), seed=seed)
-        se_approx = (ci_h - ci_l) / (2 * 1.95996)
-        p_val = float(2 * stats.norm.sf(abs(diff / se_approx))) if se_approx > 0 else 0.0
+        is_det = bool(np.std(t_o) == 0 and np.std(c_o) == 0)
+        if is_det:
+            ci_l, ci_h = diff, diff
+            p_val = np.nan
+        else:
+            ci_l, ci_h = _cluster_bootstrap_ratio_ci(post_night, col, n_boot=min(n_boot, 1000), seed=seed)
+            se_approx = (ci_h - ci_l) / (2 * 1.95996)
+            p_val = float(2 * stats.norm.sf(abs(diff / se_approx))) if se_approx > 0 else np.nan
         rows.append({
             "framework": "Conditional (Per Night Order)",
             "metric": label,
@@ -237,8 +247,11 @@ def compute_experiment_kpis(
             "rel_lift_pct": round(rel_lift, 2),
             "ci_95_low": round(ci_l, 4),
             "ci_95_high": round(ci_h, 4),
+            "rel_ci_95_low": round(ci_l / float(c_o.mean()) * 100.0, 2) if c_o.mean() != 0 else np.nan,
+            "rel_ci_95_high": round(ci_h / float(c_o.mean()) * 100.0, 2) if c_o.mean() != 0 else np.nan,
             "p_value": p_val,
-            "stat_sig_5pct": bool(p_val < 0.05),
+            "is_deterministic": is_det,
+            "stat_sig_5pct": True if is_det else bool(p_val < 0.05),
         })
 
     return pd.DataFrame(rows), user_itt
