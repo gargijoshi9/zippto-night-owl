@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import base64
+from functools import lru_cache
+from pathlib import Path
 from typing import Any, Sequence
 
 import pandas as pd
@@ -37,6 +40,29 @@ def _owl_logo_svg(theme_name: str) -> str:
     )
 
 
+_OWL_ASSET_PATH = Path(__file__).resolve().parent.parent.parent / "assets" / "night_owl.png"
+
+
+@lru_cache(maxsize=1)
+def _load_owl_logo_data_uri() -> str:
+    """Return cached base64 PNG data URI for assets/night_owl.png."""
+    if not _OWL_ASSET_PATH.exists():
+        return ""
+    b64 = base64.b64encode(_OWL_ASSET_PATH.read_bytes()).decode("ascii")
+    return f"data:image/png;base64,{b64}"
+
+
+def _owl_logo_img(size: int = 46) -> str:
+    """Render the shared owl PNG mascot logo at the requested pixel height."""
+    uri = _load_owl_logo_data_uri()
+    if not uri:
+        return _owl_logo_svg("dark")
+    return (
+        f'<img src="{uri}" alt="Zippto Night Owl logo" '
+        f'style="height:{size}px;width:auto;max-width:{size + 18}px;object-fit:contain;display:block;flex-shrink:0;" />'
+    )
+
+
 def _navigate_to(page_key: str) -> None:
     """Authoritative navigation callback executed BEFORE app rerenders."""
     st.session_state["active_page"] = page_key
@@ -57,10 +83,10 @@ def render_top_nav(active_page: str, theme_name: str) -> None:
     with col_brand:
         st.markdown(
             f'<a class="z-brand-link" href="?page=Landing&theme={theme_name}" target="_self">'
-            f'<span style="flex-shrink:0;display:inline-flex;">{_owl_logo_svg(theme_name)}</span>'
-            f'<span style="display:inline-flex;flex-direction:column;line-height:1.12;white-space:nowrap;">'
-            f'<span style="font-weight:700;font-size:0.96rem;color:{t["text"]};">Zippto Night Owl</span>'
-            f'<span style="font-size:0.70rem;color:{t["text_muted"]};">Delivery Economics</span>'
+            f'<span style="flex-shrink:0;display:inline-flex;align-items:center;">{_owl_logo_img(46)}</span>'
+            f'<span style="display:inline-flex;flex-direction:column;justify-content:center;line-height:1.15;white-space:nowrap;">'
+            f'<span style="font-weight:700;font-size:1.18rem;letter-spacing:-0.02em;color:{t["text"]};">Zippto Night Owl</span>'
+            f'<span style="font-size:0.78rem;color:{t["text_muted"]};margin-top:1px;">Delivery Economics</span>'
             f'</span></a>',
             unsafe_allow_html=True,
         )
@@ -148,7 +174,7 @@ def render_horizontal_filters(orders_econ: Any, theme_name: str) -> dict[str, An
             stores = st.multiselect("Store", store_opts, key="f_stores")
             exp_groups = st.multiselect("Experiment Group", ["free_delivery", "control"], key="f_exp")
             rider_bands = st.multiselect("Rider Cost Band", ["Night", "Shoulder", "Day"], key="f_bands")
-    c5.button("Reset", on_click=_reset, use_container_width=True)
+    c5.button("Reset", key="f_reset_btn", on_click=_reset, use_container_width=True)
 
     return {
         "launch_scope": st.session_state["f_scope"],

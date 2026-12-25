@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import streamlit as st
 
 from src.dashboard_pages import (
@@ -17,10 +19,11 @@ from src.ui.components import NAV_PAGES, render_horizontal_filters, render_top_n
 from src.ui.landing import render_landing_page
 from src.ui.theme import inject_global_css
 
+_FAVICON_PATH = Path(__file__).resolve().parent / "assets" / "night_owl.png"
 
 st.set_page_config(
     page_title="Zippto Night Owl | Delivery Economics",
-    page_icon=":material/dark_mode:",
+    page_icon=str(_FAVICON_PATH) if _FAVICON_PATH.exists() else ":material/dark_mode:",
     layout="wide",
     initial_sidebar_state="collapsed",
 )

@@ -198,11 +198,43 @@ def inject_global_css(theme_name: str = "dark") -> None:
             display: inline-flex !important;
             flex-direction: row !important;
             align-items: center !important;
-            gap: 9px !important;
+            gap: 10px !important;
             text-decoration: none !important;
             color: var(--z-text) !important;
             white-space: nowrap !important;
             cursor: pointer !important;
+        }}
+
+        /* Vertically centre the shared navbar row (brand + nav pills + theme toggle) */
+        div[data-testid="stHorizontalBlock"]:has(.z-brand-link) {{
+            align-items: center !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.z-brand-link) > div[data-testid="stColumn"] {{
+            align-self: center !important;
+            display: flex !important;
+            flex-direction: column !important;
+            justify-content: center !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.z-brand-link) > div[data-testid="stColumn"] > div,
+        div[data-testid="stHorizontalBlock"]:has(.z-brand-link) > div[data-testid="stColumn"] > div > div[data-testid="stVerticalBlock"] {{
+            height: auto !important;
+            justify-content: center !important;
+        }}
+        div[data-testid="stHorizontalBlock"]:has(.z-brand-link) [data-testid="stMarkdownContainer"] p {{
+            margin: 0 !important;
+            padding: 0 !important;
+            line-height: 1 !important;
+            display: flex !important;
+            align-items: center !important;
+        }}
+        div[data-testid="stMarkdown"]:has(.z-brand-link),
+        div[data-testid="stMarkdownContainer"]:has(.z-brand-link) {{
+            margin: 0 !important;
+            padding: 0 !important;
+            height: 46px !important;
+            min-height: 46px !important;
+            display: flex !important;
+            align-items: center !important;
         }}
 
         [data-testid="stMetricValue"], .z-kpi-value, td, th {{
@@ -270,6 +302,9 @@ def inject_global_css(theme_name: str = "dark") -> None:
         /* =====================================================================
            STREAMLIT 1.69 REACT ARIA SELECTBOX, MULTISELECT & POPOVER FIX
            ===================================================================== */
+        div[data-testid="stHorizontalBlock"]:has([data-testid="stSelectbox"]):has([data-testid="stMultiSelect"]) {{
+            align-items: flex-end !important;
+        }}
         .react-aria-ComboBox [role="group"],
         [data-testid="stSelectbox"] [data-rac][role="group"],
         [data-testid="stMultiSelect"] [data-rac][role="group"] {{
@@ -277,18 +312,48 @@ def inject_global_css(theme_name: str = "dark") -> None:
             border: 1px solid var(--z-border) !important;
             border-radius: 12px !important;
             color: var(--z-text) !important;
-            min-height: 38px !important;
+            min-height: 40px !important;
+            height: 40px !important;
+            padding: 0 10px 0 12px !important;
+            box-shadow: none !important;
+            display: flex !important;
+            align-items: center !important;
+        }}
+        [data-testid="stMultiSelect"] [data-rac][role="group"] {{
+            height: auto !important;
         }}
         .react-aria-ComboBox [role="group"]:hover,
         .react-aria-ComboBox [role="group"]:focus-within {{
             border-color: var(--z-primary) !important;
         }}
+        [data-testid="stMultiSelect"] [data-testid="stMultiSelectTagsContainer"] {{
+            border: none !important;
+            outline: none !important;
+            box-shadow: none !important;
+            background: transparent !important;
+            background-color: transparent !important;
+            padding: 0 !important;
+            margin: 0 !important;
+            min-height: 38px !important;
+            display: flex !important;
+            align-items: center !important;
+        }}
         .react-aria-ComboBox input[role="combobox"],
         [data-testid="stSelectbox"] input,
-        [data-testid="stMultiSelect"] input {{
+        [data-testid="stSelectbox"] input:focus,
+        [data-testid="stMultiSelect"] input,
+        [data-testid="stMultiSelect"] input:hover,
+        [data-testid="stMultiSelect"] input:focus,
+        [data-testid="stMultiSelect"] input:focus-visible {{
             color: var(--z-text) !important;
             caret-color: var(--z-text) !important;
+            background: transparent !important;
             background-color: transparent !important;
+            border: none !important;
+            outline: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            margin: 0 !important;
         }}
         .react-aria-ComboBox input::placeholder {{
             color: var(--z-muted) !important;
@@ -297,6 +362,11 @@ def inject_global_css(theme_name: str = "dark") -> None:
         .react-aria-ComboBox button {{
             color: var(--z-text) !important;
             background: transparent !important;
+            border: none !important;
+            box-shadow: none !important;
+            padding: 0 !important;
+            display: inline-flex !important;
+            align-items: center !important;
         }}
         .react-aria-ComboBox svg {{
             color: var(--z-text) !important;
@@ -334,12 +404,21 @@ def inject_global_css(theme_name: str = "dark") -> None:
             background-color: var(--z-elevated) !important;
             color: var(--z-text) !important;
         }}
-        [data-testid="stPopover"] > div > button {{
+        [data-testid="stPopover"] > div > button,
+        .st-key-f_reset_btn button {{
             background-color: var(--z-surface) !important;
             border: 1px solid var(--z-border) !important;
             border-radius: 12px !important;
             color: var(--z-text) !important;
-            min-height: 38px !important;
+            min-height: 40px !important;
+            height: 40px !important;
+            padding: 0 14px !important;
+            box-shadow: none !important;
+        }}
+        .st-key-f_reset_btn button:hover {{
+            background-color: var(--z-elevated) !important;
+            border-color: var(--z-primary) !important;
+            color: var(--z-text) !important;
         }}
         [data-testid="stPopover"] > div > button p,
         [data-testid="stPopover"] > div > button svg {{

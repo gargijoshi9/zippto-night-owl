@@ -7,7 +7,7 @@ from pathlib import Path
 
 import streamlit as st
 
-from src.ui.components import _navigate_to, _owl_logo_svg, _toggle_theme
+from src.ui.components import _navigate_to, _owl_logo_img, _toggle_theme
 from src.ui.theme import get_theme
 
 
@@ -115,11 +115,11 @@ def render_landing_page(theme_name: str = "dark") -> None:
     h_left, h_right = st.columns([5, 0.7], vertical_alignment="center")
     with h_left:
         st.markdown(
-            f'<div style="display:flex;align-items:center;gap:10px;white-space:nowrap;">'
-            f'{_owl_logo_svg(theme_name)}'
-            f'<div style="display:flex;flex-direction:column;line-height:1.12;">'
-            f'<span style="font-weight:700;font-size:0.98rem;color:{t["text"]};">Zippto Night Owl</span>'
-            f'<span style="font-size:0.70rem;color:{t["text_muted"]};">Delivery Economics</span>'
+            f'<div style="display:inline-flex;align-items:center;gap:9px;white-space:nowrap;">'
+            f'{_owl_logo_img(34)}'
+            f'<div style="display:flex;flex-direction:column;justify-content:center;line-height:1.14;">'
+            f'<span style="font-weight:700;font-size:1.02rem;letter-spacing:-0.015em;color:{t["text"]};">Zippto Night Owl</span>'
+            f'<span style="font-size:0.72rem;color:{t["text_muted"]};">Delivery Economics</span>'
             f'</div></div>',
             unsafe_allow_html=True,
         )
