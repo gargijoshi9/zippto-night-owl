@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from typing import Any
-
 import plotly.graph_objects as go
 import streamlit as st
 
@@ -28,6 +26,8 @@ THEMES: dict[str, dict[str, str]] = {
         "grid": "#23283A",
         "bar_bg": "rgba(185, 161, 255, 0.24)",
         "interval_fill": "rgba(185, 161, 255, 0.14)",
+        "neg_tint": "rgba(255, 133, 143, 0.10)",
+        "pos_tint": "rgba(101, 223, 178, 0.10)",
     },
     "light": {
         "name": "light",
@@ -48,6 +48,8 @@ THEMES: dict[str, dict[str, str]] = {
         "grid": "#E4E6EF",
         "bar_bg": "rgba(114, 84, 216, 0.20)",
         "interval_fill": "rgba(114, 84, 216, 0.12)",
+        "neg_tint": "rgba(206, 64, 82, 0.08)",
+        "pos_tint": "rgba(8, 127, 91, 0.08)",
     },
 }
 
@@ -74,7 +76,7 @@ def get_semantic_colors(theme_name: str = "dark") -> dict[str, str]:
 
 def apply_chart_theme(
     fig: go.Figure,
-    height: int = 380,
+    height: int = 360,
     theme_name: str = "dark",
 ) -> go.Figure:
     """Apply consistent Dark/Light theme styling to Plotly figures."""
@@ -82,7 +84,7 @@ def apply_chart_theme(
     fig.update_layout(
         template="plotly_dark" if theme_name == "dark" else "plotly_white",
         height=height,
-        margin=dict(l=14, r=14, t=48, b=16),
+        margin=dict(l=12, r=12, t=36, b=14),
         font=dict(
             family="'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
             size=12,
@@ -94,14 +96,14 @@ def apply_chart_theme(
         xaxis=dict(
             gridcolor=t["grid"],
             zerolinecolor=t["border"],
-            tickfont=dict(color=t["text_muted"]),
-            title_font=dict(color=t["text_muted"]),
+            tickfont=dict(color=t["text_muted"], size=11),
+            title_font=dict(color=t["text_muted"], size=11),
         ),
         yaxis=dict(
             gridcolor=t["grid"],
             zerolinecolor=t["border"],
-            tickfont=dict(color=t["text_muted"]),
-            title_font=dict(color=t["text_muted"]),
+            tickfont=dict(color=t["text_muted"], size=11),
+            title_font=dict(color=t["text_muted"], size=11),
         ),
         legend=dict(
             orientation="h",
@@ -122,7 +124,7 @@ def apply_chart_theme(
 
 
 def inject_global_css(theme_name: str = "dark") -> None:
-    """Inject scoped global CSS for Dark/Light themes, typography, pill nav, and controls."""
+    """Inject scoped global CSS fixing both Dark and Light modes across all Streamlit controls."""
     t = get_theme(theme_name)
     st.markdown(
         f"""
@@ -130,6 +132,7 @@ def inject_global_css(theme_name: str = "dark") -> None:
         @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 
         :root {{
+            color-scheme: {theme_name};
             --z-bg: {t["bg"]};
             --z-surface: {t["surface"]};
             --z-elevated: {t["elevated"]};
@@ -155,7 +158,7 @@ def inject_global_css(theme_name: str = "dark") -> None:
         }}
 
         /* Base app canvas & typography */
-        html, body, .stApp, [data-testid="stAppViewContainer"] {{
+        html, body, .stApp, [data-testid="stAppViewContainer"], [data-testid="stMain"] {{
             background-color: var(--z-bg) !important;
             color: var(--z-text) !important;
             font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
@@ -163,8 +166,8 @@ def inject_global_css(theme_name: str = "dark") -> None:
 
         .block-container {{
             max-width: 1400px;
-            padding-top: 1.1rem !important;
-            padding-bottom: 2.5rem !important;
+            padding-top: 0.75rem !important;
+            padding-bottom: 2.25rem !important;
             padding-left: 2rem !important;
             padding-right: 2rem !important;
         }}
@@ -177,12 +180,26 @@ def inject_global_css(theme_name: str = "dark") -> None:
             letter-spacing: -0.02em;
         }}
 
-        /* Tabular numbers for financial KPIs */
-        [data-testid="stMetricValue"], .z-kpi-value, td {{
+        [data-testid="stMetricValue"], .z-kpi-value, td, th {{
             font-variant-numeric: tabular-nums;
         }}
 
-        /* Metric cards & bordered containers */
+        /* Bento panels / bordered containers & equal-height column stretch */
+        div[data-testid="stHorizontalBlock"] {{
+            align-items: stretch !important;
+        }}
+        div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div,
+        div[data-testid="stHorizontalBlock"] > div[data-testid="stColumn"] > div > div[data-testid="stVerticalBlock"] {{
+            height: 100% !important;
+        }}
+        div[data-testid="stVerticalBlockBorderWrapper"] {{
+            background-color: var(--z-surface) !important;
+            border: 1px solid var(--z-border) !important;
+            border-radius: 18px !important;
+            padding: 2px !important;
+            height: 100% !important;
+        }}
+
         [data-testid="stMetric"] {{
             background-color: var(--z-surface) !important;
             border: 1px solid var(--z-border) !important;
@@ -198,44 +215,56 @@ def inject_global_css(theme_name: str = "dark") -> None:
             color: var(--z-text) !important;
             font-size: 1.65rem !important;
             font-weight: 700 !important;
-            white-space: normal !important;
-            overflow: visible !important;
-            text-overflow: unset !important;
         }}
 
-        div[data-testid="stVerticalBlockBorderWrapper"] {{
-            background-color: var(--z-surface) !important;
-            border: 1px solid var(--z-border) !important;
-            border-radius: 18px !important;
+        /* Unified Navigation Pill Track */
+        div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]),
+        .z-nav-track {{
+            border-radius: 999px;
         }}
 
-        /* Buttons & Navigation Pills */
-        .stButton > button, .stDownloadButton > button {{
+        /* Buttons (override base dark theme cleanly in Light mode too) */
+        button[data-testid="stBaseButton-secondary"],
+        .stButton > button,
+        .stDownloadButton > button {{
             background-color: var(--z-surface) !important;
             color: var(--z-text) !important;
             border: 1px solid var(--z-border) !important;
             border-radius: 999px !important;
             font-weight: 500 !important;
-            font-size: 0.86rem !important;
-            padding: 0.42rem 0.95rem !important;
+            font-size: 0.84rem !important;
+            padding: 0.36rem 0.85rem !important;
+            min-height: 36px !important;
             transition: background-color 0.15s ease, border-color 0.15s ease;
         }}
-        .stButton > button:hover, .stDownloadButton > button:hover {{
+        button[data-testid="stBaseButton-secondary"] p,
+        button[data-testid="stBaseButton-secondary"] span,
+        .stButton > button span {{
+            color: var(--z-text) !important;
+        }}
+        button[data-testid="stBaseButton-secondary"]:hover,
+        .stButton > button:hover,
+        .stDownloadButton > button:hover {{
             background-color: var(--z-elevated) !important;
             border-color: var(--z-primary) !important;
             color: var(--z-text) !important;
         }}
+        button[data-testid="stBaseButton-primary"],
         .stButton > button[kind="primary"] {{
             background-color: var(--z-pill-bg) !important;
             color: var(--z-pill-text) !important;
-            border-color: var(--z-pill-bg) !important;
+            border: 1px solid var(--z-pill-bg) !important;
+            border-radius: 999px !important;
             font-weight: 600 !important;
+            font-size: 0.84rem !important;
+            min-height: 36px !important;
         }}
-        .stButton > button[kind="primary"] p {{
+        button[data-testid="stBaseButton-primary"] p,
+        button[data-testid="stBaseButton-primary"] span {{
             color: var(--z-pill-text) !important;
         }}
 
-        /* Inputs, Selectboxes, Multiselects & Popovers */
+        /* Compact Selectboxes, Multiselects, Popovers & Dropdown Menus (Light + Dark fixed!) */
         div[data-baseweb="select"] > div,
         div[data-baseweb="input"] > div,
         [data-testid="stPopover"] > div > button {{
@@ -243,13 +272,23 @@ def inject_global_css(theme_name: str = "dark") -> None:
             border: 1px solid var(--z-border) !important;
             border-radius: 12px !important;
             color: var(--z-text) !important;
+            min-height: 38px !important;
         }}
         div[data-baseweb="select"] span,
+        div[data-baseweb="select"] div,
         div[data-baseweb="select"] input,
+        div[data-baseweb="select"] svg,
+        [data-testid="stPopover"] > div > button p,
+        [data-testid="stPopover"] > div > button svg {{
+            color: var(--z-text) !important;
+            fill: var(--z-text) !important;
+        }}
         .stSelectbox label p,
         .stMultiSelect label p,
         .stSlider label p {{
-            color: var(--z-text) !important;
+            color: var(--z-muted) !important;
+            font-size: 0.76rem !important;
+            font-weight: 500 !important;
         }}
         div[data-baseweb="tag"] {{
             background-color: var(--z-elevated) !important;
@@ -257,15 +296,21 @@ def inject_global_css(theme_name: str = "dark") -> None:
             color: var(--z-text) !important;
             border-radius: 8px !important;
         }}
-        div[data-baseweb="popover"], ul[role="listbox"], ul[role="listbox"] li {{
+        div[data-baseweb="popover"],
+        div[data-baseweb="popover"] > div,
+        ul[role="listbox"],
+        ul[role="listbox"] li {{
+            background-color: var(--z-surface) !important;
+            color: var(--z-text) !important;
+            border-color: var(--z-border) !important;
+        }}
+        ul[role="listbox"] li:hover,
+        ul[role="listbox"] li[aria-selected="true"] {{
             background-color: var(--z-elevated) !important;
             color: var(--z-text) !important;
         }}
-        ul[role="listbox"] li:hover {{
-            background-color: var(--z-surface) !important;
-        }}
 
-        /* Tabs, Expanders & Alerts */
+        /* Tabs, Expanders & Segmented Controls */
         button[data-baseweb="tab"] {{
             color: var(--z-muted) !important;
             font-weight: 500 !important;
@@ -279,20 +324,48 @@ def inject_global_css(theme_name: str = "dark") -> None:
             border: 1px solid var(--z-border) !important;
             border-radius: 14px !important;
         }}
-        [data-testid="stExpander"] summary p {{
+        [data-testid="stExpander"] summary p,
+        [data-testid="stExpander"] summary svg {{
             color: var(--z-text) !important;
-        }}
-        [data-testid="stAlert"] {{
-            background-color: var(--z-elevated) !important;
-            border: 1px solid var(--z-border) !important;
-            border-radius: 14px !important;
-            color: var(--z-text) !important;
-        }}
-        [data-testid="stAlert"] p {{
-            color: var(--z-text) !important;
+            fill: var(--z-text) !important;
         }}
 
-        /* Responsive adjustments */
+        /* Styled HTML business table */
+        .z-table-wrap {{
+            width: 100%;
+            overflow-x: auto;
+            border: 1px solid var(--z-border);
+            border-radius: 14px;
+            background: var(--z-surface);
+        }}
+        .z-table {{
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.84rem;
+        }}
+        .z-table th {{
+            text-align: left;
+            padding: 10px 12px;
+            color: var(--z-muted);
+            font-weight: 600;
+            font-size: 0.76rem;
+            border-bottom: 1px solid var(--z-border);
+            background: var(--z-elevated);
+            white-space: nowrap;
+        }}
+        .z-table td {{
+            padding: 9px 12px;
+            color: var(--z-text);
+            border-bottom: 1px solid var(--z-border);
+            white-space: nowrap;
+        }}
+        .z-table tr:last-child td {{
+            border-bottom: none;
+        }}
+        .z-table tr:hover td {{
+            background: var(--z-elevated);
+        }}
+
         @media (max-width: 900px) {{
             .block-container {{
                 padding-left: 1rem !important;

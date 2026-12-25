@@ -20,6 +20,10 @@ from src.ui.theme import get_semantic_colors, get_theme
 APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
 
 
+def _all_markdown_text(at: AppTest) -> str:
+    return "\n".join(m.value for m in at.markdown)
+
+
 def test_indian_number_and_inr_formatting() -> None:
     assert format_indian_number(316981) == "3,16,981"
     assert format_indian_number(176256652.75, decimals=2) == "17,62,56,652.75"
@@ -66,37 +70,47 @@ def test_executive_overview_defaults_to_night_and_switches_to_day() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     assert not at.exception
+    assert at.selectbox(key="f_period").value == "Night"
 
-    default_values = [m.value for m in at.metric]
-    assert "29,343" in default_values
-    assert "₹1.39 Cr" in default_values
-    assert "₹475.08" in default_values
-    assert "-₹21.52" in default_values
-    assert "85.72%" in default_values
-    assert "80.31%" in default_values
-    assert "₹77.13" not in default_values
+    md = _all_markdown_text(at)
+    assert "Night delivery is losing money." in md
+    assert "-₹6.32 L" in md
+    assert "29,343" in md
+    assert "₹1.39 Cr" in md
+    assert "₹475.08" in md
+    assert "-₹21.52" in md
+    assert "85.72%" in md
+    assert "80.31%" in md
+    assert "1 / 16" in md
+    assert "+14.85%" in md
+    assert "₹77.13" not in md
 
-    # Switching horizontal Time Period selectbox to Day updates KPIs dynamically
+    # Switching Time Period selectbox to Day updates KPIs dynamically to Day metrics
     at.selectbox(key="f_period").set_value("Day").run()
     assert not at.exception
-    day_values = [m.value for m in at.metric]
-    assert "1,44,383" in day_values
-    assert "₹575.30" in day_values
-    assert "₹97.17" in day_values
+    day_md = _all_markdown_text(at)
+    assert "1,44,383" in day_md
+    assert "₹575.30" in day_md
+    assert "₹97.17" in day_md
 
 
-def test_horizontal_filters_hidden_on_fixed_pages_and_empty_state() -> None:
+def test_horizontal_filters_guided_nav_and_empty_state() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     assert not at.exception
 
-    # Filter to Bengaluru + Night on Overview
+    # Filter to Bengaluru on Overview (Night is default)
     at.multiselect(key="f_cities").select("Bengaluru").run()
-    at.selectbox(key="f_period").set_value("Night").run()
     assert not at.exception
-    ben_values = [m.value for m in at.metric]
-    assert "10,070" in ben_values
-    assert "-₹1.77" in ben_values
+    ben_md = _all_markdown_text(at)
+    assert "10,070" in ben_md
+    assert "-₹1.77" in ben_md
+
+    # Guided navigation button jumps to Economics while preserving city filter
+    at.button(key="next_Economics").click().run()
+    assert not at.exception
+    assert at.session_state["active_page"] == "Economics"
+    assert at.session_state["f_cities"] == ["Bengaluru"]
 
     # Verify transaction filters are hidden on fixed-scope Experiment page
     at.button(key="nav_Experiment").click().run()
