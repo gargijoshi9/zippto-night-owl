@@ -166,12 +166,9 @@ def render_landing_page(theme_name: str = "dark") -> None:
                 use_container_width=True,
             )
         with btn2:
-            st.button(
+            st.link_button(
                 "View Report ↗",
-                key="landing_report",
-                type="secondary",
-                on_click=_navigate_to,
-                args=("Data",),
+                url="https://github.com/gargijoshi9/zippto-night-owl/blob/main/reports/Zippto_Report.pdf",
                 use_container_width=True,
             )
 

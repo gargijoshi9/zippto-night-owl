@@ -10,7 +10,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import pandas as pd
 from scipy import stats
 
@@ -110,13 +109,15 @@ def analyse_customer_behaviour(save_outputs: bool = False) -> dict[str, Any]:
     ]:
         t_v = user_df.loc[user_df["experiment_group"] == "free_delivery", col].to_numpy()
         c_v = user_df.loc[user_df["experiment_group"] == "control", col].to_numpy()
-        diff = float(t_v.mean() - c_v.mean())
+        t_mean = float(t_v.mean())
+        c_mean = float(c_v.mean())
+        diff = t_mean - c_mean
         _, p_val = stats.ttest_ind(t_v, c_v, equal_var=False)
         causal_rows.append({
             "metric": label,
-            "free_delivery": round(float(t_v.mean()), 4),
-            "control": round(float(c_v.mean()), 4),
-            "abs_diff": round(diff, 4),
+            "free_delivery": t_mean,
+            "control": c_mean,
+            "abs_diff": diff,
             "p_value": float(p_val),
             "stat_sig_5pct": bool(p_val < 0.05),
         })

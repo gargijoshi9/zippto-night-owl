@@ -64,10 +64,16 @@ def test_landing_page_default_no_spoilers_and_navigation() -> None:
     assert "-₹6.32 L" not in md
     assert "-₹21.52" not in md
 
-    # View Report button opens Data page
-    at.button(key="landing_report").click().run()
+    # View Report link points to the public GitHub PDF URL
+    assert any(
+        lb.proto.url == "https://github.com/gargijoshi9/zippto-night-owl/blob/main/reports/Zippto_Report.pdf"
+        for lb in at.get("link_button")
+    )
+
+    # Explore Dashboard button opens Overview page
+    at.button(key="landing_explore").click().run()
     assert not at.exception
-    assert at.session_state["active_page"] == "Data"
+    assert at.session_state["active_page"] == "Overview"
 
 
 def test_all_6_pages_render_and_theme_toggles_cleanly() -> None:

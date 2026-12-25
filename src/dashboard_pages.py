@@ -2,21 +2,15 @@
 
 from __future__ import annotations
 
-import math
 from typing import Any
 
 import numpy as np
 import pandas as pd
-import plotly.express as px
 import plotly.graph_objects as go
 from plotly.subplots import make_subplots
 import streamlit as st
 
 from src.dashboard_utils import (
-    CORAL,
-    EMERALD,
-    INDIGO,
-    SLATE,
     apply_chart_theme,
     format_indian_number,
     format_inr,
@@ -25,7 +19,6 @@ from src.dashboard_utils import (
     run_interactive_simulation,
 )
 from src.ui.components import (
-    render_guided_next_page,
     render_kpi_card,
     render_page_header,
     render_section_header,

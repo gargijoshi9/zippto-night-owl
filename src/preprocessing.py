@@ -15,7 +15,7 @@ import numpy as np
 import pandas as pd
 
 
-# Canonical business definitions (from data/raw/questions.md)
+# Canonical business definitions (from docs/questions.md)
 IST_TIMEZONE = "Asia/Kolkata"
 LAUNCH_TIMESTAMP_IST = pd.Timestamp("2026-09-28 00:00:00", tz=IST_TIMEZONE)
 WEEK_ONE_START_DATE = pd.Timestamp("2026-08-03")  # Monday, Week 1

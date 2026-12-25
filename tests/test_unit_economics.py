@@ -10,7 +10,6 @@ import pytest
 
 from src.unit_economics import (
     LAUNCH_PERIOD_DAYS,
-    build_operating_dates,
     calculate_store_breakeven,
     create_economics_duckdb_connection,
     resolve_project_root,

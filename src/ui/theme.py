@@ -259,6 +259,7 @@ def inject_global_css(theme_name: str = "dark") -> None:
 
         /* Buttons & Navigation Pills */
         button[data-testid="stBaseButton-secondary"],
+        a[data-testid="stBaseLinkButton-secondary"],
         .stButton > button,
         .stDownloadButton > button {{
             background-color: var(--z-surface) !important;
@@ -269,15 +270,19 @@ def inject_global_css(theme_name: str = "dark") -> None:
             font-size: 0.84rem !important;
             padding: 0.36rem 0.85rem !important;
             min-height: 36px !important;
+            text-decoration: none !important;
         }}
         button[data-testid="stBaseButton-secondary"] p,
         button[data-testid="stBaseButton-secondary"] span,
         button[data-testid="stBaseButton-secondary"] svg,
+        a[data-testid="stBaseLinkButton-secondary"] p,
+        a[data-testid="stBaseLinkButton-secondary"] span,
         .stButton > button span {{
             color: var(--z-text) !important;
             fill: var(--z-text) !important;
         }}
         button[data-testid="stBaseButton-secondary"]:hover,
+        a[data-testid="stBaseLinkButton-secondary"]:hover,
         .stButton > button:hover,
         .stDownloadButton > button:hover {{
             background-color: var(--z-elevated) !important;

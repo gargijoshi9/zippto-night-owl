@@ -1,17 +1,47 @@
+# Virtual environments
 .venv/
-__pycache__/
-*.pyc
-.pytest_cache/
-.ipynb_checkpoints/
-.DS_Store
-.env
-.streamlit/secrets.toml
-*.zip
-data/raw/*
-!data/raw/cost_sheet.json
-!data/raw/cost_rider_by_hour.csv
-!data/raw/stores.csv
+venv/
+env/
 
+# Python cache and bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Jupyter
+.ipynb_checkpoints/
+notebooks/kernel-ipc-*
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+# OS and editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Raw dataset archive and non-config raw files
+# (cost_sheet.json, cost_rider_by_hour.csv, and stores.csv are tracked for app config)
+*.zip
 data/raw/*
 !data/raw/cost_sheet.json
 !data/raw/cost_rider_by_hour.csv
