@@ -18,6 +18,7 @@ from src.dashboard_utils import (
     INDIGO,
     SLATE,
     apply_chart_theme,
+    get_semantic_colors,
     format_indian_number,
     format_inr,
     format_p_value,
@@ -39,7 +40,9 @@ def render_executive_overview(
     can_allocate_fixed: bool,
     full_data: dict[str, Any],
     filters: dict[str, Any],
+    theme_name: str = "dark",
 ) -> None:
+    sem = get_semantic_colors(theme_name)
     st.markdown("### Executive Overview")
     if df.empty:
         _empty_state()
@@ -139,7 +142,7 @@ def render_executive_overview(
         )
         nvd["total_contrib"] = nvd["pre_fixed"] - nvd["store_cost"]
         nvd["cpo"] = nvd["total_contrib"] / nvd["orders"]
-        nvd["color"] = np.where(nvd["cpo"] >= 0, EMERALD, CORAL)
+        nvd["color"] = np.where(nvd["cpo"] >= 0, sem["positive"], sem["negative"])
 
         fig_nvd = go.Figure(
             go.Bar(
@@ -152,9 +155,9 @@ def render_executive_overview(
                 hovertemplate="<b>%{x}</b><br>Margin/Order: ₹%{y:,.2f}<br>Orders: %{customdata[0]:,}<br>Total Contrib: ₹%{customdata[1]:,.0f}<extra></extra>",
             )
         )
-        fig_nvd.add_hline(y=0, line_dash="dash", line_color=SLATE)
+        fig_nvd.add_hline(y=0, line_dash="dash", line_color=sem["muted"])
         fig_nvd.update_layout(title="Night vs. Day Contribution per Order (INR)", yaxis_title="INR / Order")
-        st.plotly_chart(apply_chart_theme(fig_nvd, 350), use_container_width=True)
+        st.plotly_chart(apply_chart_theme(fig_nvd, 350, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     with col_right:
         wk = (
@@ -172,7 +175,7 @@ def render_executive_overview(
 
         fig_wk = make_subplots(specs=[[{"secondary_y": True}]])
         fig_wk.add_trace(
-            go.Bar(x=wk["week_number"], y=wk["orders"], name=f"{focus_label} Orders", marker_color="rgba(79,70,229,0.28)"),
+            go.Bar(x=wk["week_number"], y=wk["orders"], name=f"{focus_label} Orders", marker_color=sem["bar_bg"]),
             secondary_y=False,
         )
         fig_wk.add_trace(
@@ -181,14 +184,14 @@ def render_executive_overview(
                 y=wk["contrib"],
                 name=f"{focus_label} Contribution (INR)",
                 mode="lines+markers",
-                line=dict(color=INDIGO, width=2.5),
+                line=dict(color=sem["night"], width=2.5),
             ),
             secondary_y=True,
         )
         fig_wk.update_layout(title=f"Weekly {focus_label} Demand & Contribution Trend", xaxis_title="Week Number")
         fig_wk.update_yaxes(title_text="Orders", secondary_y=False)
         fig_wk.update_yaxes(title_text="Contribution (INR)", secondary_y=True)
-        st.plotly_chart(apply_chart_theme(fig_wk, 350), use_container_width=True)
+        st.plotly_chart(apply_chart_theme(fig_wk, 350, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     # Row 2: City Ranking (focus_df) & Hourly Demand Heatmap (All-Hours Reference)
     c_left, c_right = st.columns(2)
@@ -211,14 +214,14 @@ def render_executive_overview(
                 y=city_agg["city"],
                 x=city_agg["cpo"],
                 orientation="h",
-                marker_color=np.where(city_agg["cpo"] >= 0, EMERALD, CORAL),
+                marker_color=np.where(city_agg["cpo"] >= 0, sem["positive"], sem["negative"]),
                 text=[format_inr(v) for v in city_agg["cpo"]],
                 textposition="outside",
             )
         )
-        fig_city.add_vline(x=0, line_dash="dash", line_color=SLATE)
+        fig_city.add_vline(x=0, line_dash="dash", line_color=sem["muted"])
         fig_city.update_layout(title=f"City-Level {focus_label} Contribution per Order (INR)", xaxis_title="INR / Order")
-        st.plotly_chart(apply_chart_theme(fig_city, 340), use_container_width=True)
+        st.plotly_chart(apply_chart_theme(fig_city, 340, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     with c_right:
         day_order = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
@@ -236,7 +239,7 @@ def render_executive_overview(
             title="All-Hours Reference: Order Demand Heatmap (Day × IST Hour)",
             labels=dict(x="Hour (IST)", y="", color="Orders"),
         )
-        st.plotly_chart(apply_chart_theme(fig_hm, 340), use_container_width=True)
+        st.plotly_chart(apply_chart_theme(fig_hm, 340, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     # Row 3: Interactive City -> Store Drill-down (16 night-enabled stores by default)
     st.markdown(f"#### {focus_label} Store Performance & Interactive Drill-Down")
@@ -296,7 +299,9 @@ def render_unit_economics(
     sn: pd.DataFrame,
     can_allocate_fixed: bool,
     full_data: dict[str, Any],
+    theme_name: str = "dark",
 ) -> None:
+    sem = get_semantic_colors(theme_name)
     st.markdown("### Unit Economics & Contribution Margin")
     if df.empty:
         _empty_state()
@@ -325,14 +330,14 @@ def render_unit_economics(
                     y=vals + [final_v],
                     text=[f"₹{v:+.2f}" for v in vals] + [f"₹{final_v:.2f}"],
                     textposition="outside",
-                    increasing={"marker": {"color": EMERALD}},
-                    decreasing={"marker": {"color": CORAL}},
-                    totals={"marker": {"color": EMERALD if final_v >= 0 else CORAL}},
+                    increasing={"marker": {"color": sem["positive"]}},
+                    decreasing={"marker": {"color": sem["negative"]}},
+                    totals={"marker": {"color": sem["positive"] if final_v >= 0 else sem["negative"]}},
                 )
             )
-            fig_wf.add_hline(y=0, line_dash="dash", line_color=SLATE)
+            fig_wf.add_hline(y=0, line_dash="dash", line_color=sem["muted"])
             fig_wf.update_layout(title="Average Night Order Contribution Waterfall (INR)", yaxis_title="INR / Order")
-            st.plotly_chart(apply_chart_theme(fig_wf, 380), use_container_width=True)
+            st.plotly_chart(apply_chart_theme(fig_wf, 380, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     with col2:
         # Strict 0..23 hour axis; hours 4 and 5 have 0 orders and NaN margin (never interpolated)
@@ -356,7 +361,7 @@ def render_unit_economics(
                 name="Pre-Fixed Margin/Order",
                 mode="lines+markers",
                 connectgaps=False,
-                line=dict(color=INDIGO, width=2.5),
+                line=dict(color=sem["night"], width=2.5),
             ),
             secondary_y=True,
         )
@@ -366,7 +371,7 @@ def render_unit_economics(
         )
         fig_hr.update_yaxes(title_text="Orders", secondary_y=False)
         fig_hr.update_yaxes(title_text="Pre-Fixed Margin (INR)", secondary_y=True)
-        st.plotly_chart(apply_chart_theme(fig_hr, 380), use_container_width=True)
+        st.plotly_chart(apply_chart_theme(fig_hr, 380, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     # Store Break-Even & Empty Store-Night Reconciliation
     st.markdown("#### Store Break-Even & Empty Store-Night Reconciliation (Post-Launch Night)")
@@ -386,7 +391,7 @@ def render_unit_economics(
             x=be_df["store_id"],
             y=be_df["actual_avg_orders_per_night"],
             name="Actual Avg Orders / Night",
-            marker_color=np.where(be_df["total_8wk_contribution"] >= 0, EMERALD, CORAL),
+            marker_color=np.where(be_df["total_8wk_contribution"] >= 0, sem["positive"], sem["negative"]),
         )
     )
     fig_be.add_trace(
@@ -395,11 +400,11 @@ def render_unit_economics(
             y=be_df["breakeven_orders_per_night"],
             name="Operational Break-Even Orders / Night (Ceil)",
             mode="markers+lines",
-            line=dict(color=SLATE, dash="dot"),
+            line=dict(color=sem["breakeven"], dash="dot"),
         )
     )
     fig_be.update_layout(title="Night-Enabled Stores: Actual vs. Operational Break-Even Orders per Night", yaxis_title="Orders / Night")
-    st.plotly_chart(apply_chart_theme(fig_be, 360), use_container_width=True)
+    st.plotly_chart(apply_chart_theme(fig_be, 360, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     # Interactive What-If Simulator (fixed scope: 8-week post-launch night network)
     st.markdown("#### Interactive What-If Simulator (Hypothetical 8-Week Post-Launch Night Network)")
@@ -430,7 +435,8 @@ def render_unit_economics(
 # ==============================================================================
 # PAGE 3 — EXPERIMENT LAB
 # ==============================================================================
-def render_experiment_lab(full_data: dict[str, Any]) -> None:
+def render_experiment_lab(full_data: dict[str, Any], theme_name: str = "dark") -> None:
+    sem = get_semantic_colors(theme_name)
     st.markdown("### Experiment Lab — Free Delivery vs. Control")
     st.info(
         "**Fixed Population Notice:** Evaluates all **42,000 assigned customers** (`free_delivery`: 21,098 | `control`: 20,902) "
@@ -500,7 +506,7 @@ def render_experiment_lab(full_data: dict[str, Any]) -> None:
                 x=itt_only["rel_lift_pct"],
                 y=itt_only["metric"],
                 mode="markers",
-                marker=dict(size=10, color=np.where(itt_only["abs_diff"] >= 0, EMERALD, CORAL)),
+                marker=dict(size=10, color=np.where(itt_only["abs_diff"] >= 0, sem["positive"], sem["negative"])),
                 error_x=dict(
                     type="data",
                     symmetric=False,
@@ -509,9 +515,9 @@ def render_experiment_lab(full_data: dict[str, Any]) -> None:
                 ),
             )
         )
-        fig_ci.add_vline(x=0, line_dash="dash", line_color=SLATE)
+        fig_ci.add_vline(x=0, line_dash="dash", line_color=sem["muted"])
         fig_ci.update_layout(title="ITT Relative Treatment Effects with 95% Relative Lift CIs (%)", xaxis_title="Relative Lift (%)")
-        st.plotly_chart(apply_chart_theme(fig_ci, 340), use_container_width=True)
+        st.plotly_chart(apply_chart_theme(fig_ci, 340, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     with col_r:
         fig_wk = go.Figure(
@@ -521,16 +527,16 @@ def render_experiment_lab(full_data: dict[str, Any]) -> None:
                 mode="lines+markers+text",
                 text=[f"{v:+.2f}%" for v in exp_wk["rel_lift_pct"]],
                 textposition="top center",
-                line=dict(color=INDIGO, width=2.5),
+                line=dict(color=sem["night"], width=2.5),
             )
         )
-        fig_wk.add_hline(y=0, line_dash="dash", line_color=SLATE)
+        fig_wk.add_hline(y=0, line_dash="dash", line_color=sem["muted"])
         fig_wk.update_layout(
             title="Weekly Treatment Lift in Night Orders / Assigned User (%)",
             xaxis=dict(title="Post-Launch Week", dtick=1),
             yaxis_title="Relative Lift (%)",
         )
-        st.plotly_chart(apply_chart_theme(fig_wk, 340), use_container_width=True)
+        st.plotly_chart(apply_chart_theme(fig_wk, 340, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     st.markdown(
         "**Statistical & Business Interpretation:** Free delivery achieved 100% compliance (₹0 vs ₹25) and drove a statistically significant "
@@ -545,7 +551,8 @@ def render_experiment_lab(full_data: dict[str, Any]) -> None:
 # ==============================================================================
 # PAGE 4 — CUSTOMER BEHAVIOUR
 # ==============================================================================
-def render_customer_behaviour(full_data: dict[str, Any]) -> None:
+def render_customer_behaviour(full_data: dict[str, Any], theme_name: str = "dark") -> None:
+    sem = get_semantic_colors(theme_name)
     st.markdown("### Customer Behaviour — Observational vs. Causal Evidence")
     st.info(
         "**Methodological Separation:** Observational comparisons (Night users vs. Non-night users) reflect customer self-selection, "
@@ -596,9 +603,9 @@ def render_customer_behaviour(full_data: dict[str, Any]) -> None:
             y=freq.values,
             title="Night Order Frequency Distribution (Post-Launch Buyers)",
             labels={"x": "Night Orders Placed", "y": "Customers"},
-            color_discrete_sequence=[INDIGO],
+            color_discrete_sequence=[sem["night"]],
         )
-        st.plotly_chart(apply_chart_theme(fig_freq, 320), use_container_width=True)
+        st.plotly_chart(apply_chart_theme(fig_freq, 320, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     with col2:
         st.markdown("#### Randomised Experiment: Daytime & Total Contribution")
@@ -614,7 +621,8 @@ def render_customer_behaviour(full_data: dict[str, Any]) -> None:
 # ==============================================================================
 # PAGE 5 — DEMAND FORECAST
 # ==============================================================================
-def render_demand_forecast(full_data: dict[str, Any]) -> None:
+def render_demand_forecast(full_data: dict[str, Any], theme_name: str = "dark") -> None:
+    sem = get_semantic_colors(theme_name)
     st.markdown("### 4-Week Night Demand Forecast (2026-11-23 to 2026-12-20)")
     st.caption("Network-wide 28-day demand projection following the 56-day post-launch history.")
 
@@ -637,22 +645,22 @@ def render_demand_forecast(full_data: dict[str, Any]) -> None:
     c4.metric("Projected 28-Day Net Contrib", format_inr(expected_net_28d))
 
     fig = go.Figure()
-    fig.add_trace(go.Scatter(x=hist["order_date"], y=hist["night_orders"], mode="lines+markers", name="Historical (56d)", line=dict(color=SLATE)))
-    fig.add_trace(go.Scatter(x=fc["order_date"], y=fc["forecast_orders"], mode="lines+markers", name=f"Forecast ({best_model})", line=dict(color=INDIGO)))
+    fig.add_trace(go.Scatter(x=hist["order_date"], y=hist["night_orders"], mode="lines+markers", name="Historical (56d)", line=dict(color=sem["muted"])))
+    fig.add_trace(go.Scatter(x=fc["order_date"], y=fc["forecast_orders"], mode="lines+markers", name=f"Forecast ({best_model})", line=dict(color=sem["night"])))
     fig.add_trace(
         go.Scatter(
             x=pd.concat([fc["order_date"], fc["order_date"][::-1]]),
             y=pd.concat([fc["upper_95"], fc["lower_95"][::-1]]),
             fill="toself",
-            fillcolor="rgba(79,70,229,0.14)",
+            fillcolor=sem["interval_fill"],
             line=dict(color="rgba(255,255,255,0)"),
             name="95% Prediction Interval",
         )
     )
-    fig.add_vline(x="2026-11-23", line_dash="dot", line_color=SLATE)
-    fig.add_hline(y=be_daily_op, line_dash="dash", line_color=CORAL, annotation_text=f"Operational Break-Even: {be_daily_op}/day")
+    fig.add_vline(x="2026-11-23", line_dash="dot", line_color=sem["muted"])
+    fig.add_hline(y=be_daily_op, line_dash="dash", line_color=sem["breakeven"], annotation_text=f"Operational Break-Even: {be_daily_op}/day")
     fig.update_layout(title="Historical Night Demand & 28-Day Forecast vs. Break-Even", yaxis_title="Daily Night Orders")
-    st.plotly_chart(apply_chart_theme(fig, 400), use_container_width=True)
+    st.plotly_chart(apply_chart_theme(fig, 400, theme_name=theme_name), use_container_width=True, config={'displayModeBar': False})
 
     col1, col2 = st.columns(2)
     with col1:
@@ -688,7 +696,8 @@ def render_demand_forecast(full_data: dict[str, Any]) -> None:
 # ==============================================================================
 # PAGE 6 — DATA QUALITY & SQL
 # ==============================================================================
-def render_data_quality_sql(full_data: dict[str, Any]) -> None:
+def render_data_quality_sql(full_data: dict[str, Any], theme_name: str = "dark") -> None:
+    sem = get_semantic_colors(theme_name)
     st.markdown("### Data Quality Audit & Official SQL Business Questions")
     tab1, tab2 = st.tabs(["Data Quality & Reconciliation", "12 Official Business Questions"])
 

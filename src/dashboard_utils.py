@@ -12,16 +12,17 @@ import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+from src.ui.theme import apply_chart_theme, get_semantic_colors, get_theme
 from src.unit_economics import run_sensitivity_scenarios
 
 
-# Design system palette
-INDIGO = "#4F46E5"
-EMERALD = "#059669"
-CORAL = "#DC2626"
-AMBER = "#D97706"
-SLATE = "#475569"
-LIGHT_GRID = "#E2E8F0"
+# Default dark palette constants (preserved for backward compatibility)
+INDIGO = "#B9A1FF"
+EMERALD = "#65DFB2"
+CORAL = "#FF858F"
+AMBER = "#F6D878"
+SLATE = "#64748B"
+LIGHT_GRID = "#23283A"
 
 
 def resolve_project_root() -> Path:
@@ -90,21 +91,7 @@ def format_p_value(p: float, is_deterministic: bool = False) -> str:
     return f"{p:.4f}"
 
 
-def apply_chart_theme(fig: go.Figure, height: int = 380) -> go.Figure:
-    """Apply consistent clean styling to all Plotly charts."""
-    fig.update_layout(
-        template="plotly_white",
-        height=height,
-        margin=dict(l=16, r=16, t=46, b=16),
-        font=dict(family="Inter, -apple-system, BlinkMacSystemFont, sans-serif", size=12, color="#0F172A"),
-        title_font=dict(size=14, color="#0F172A"),
-        paper_bgcolor="rgba(0,0,0,0)",
-        plot_bgcolor="rgba(0,0,0,0)",
-        xaxis=dict(gridcolor=LIGHT_GRID, zerolinecolor=LIGHT_GRID),
-        yaxis=dict(gridcolor=LIGHT_GRID, zerolinecolor=LIGHT_GRID),
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1),
-    )
-    return fig
+# apply_chart_theme is imported from src.ui.theme
 
 
 @st.cache_data(show_spinner=False)

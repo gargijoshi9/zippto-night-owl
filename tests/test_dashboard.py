@@ -1,8 +1,7 @@
-"""Automated Streamlit smoke, filter, simulator, and reconciliation tests."""
+"""Automated Streamlit smoke, theme, pill-navigation, filter, and reconciliation tests."""
 
 from __future__ import annotations
 
-import math
 from pathlib import Path
 
 import numpy as np
@@ -15,6 +14,7 @@ from src.dashboard_utils import (
     format_p_value,
     run_interactive_simulation,
 )
+from src.ui.theme import get_semantic_colors, get_theme
 
 
 APP_PATH = str(Path(__file__).resolve().parent.parent / "app.py")
@@ -33,22 +33,33 @@ def test_indian_number_and_inr_formatting() -> None:
     assert format_p_value(0.3773) == "0.3773"
 
 
-def test_all_6_pages_render_without_exceptions() -> None:
+def test_dark_and_light_theme_tokens() -> None:
+    dark = get_theme("dark")
+    light = get_theme("light")
+    assert dark["bg"] == "#0B0D14"
+    assert dark["primary"] == "#B9A1FF"
+    assert light["bg"] == "#F5F6FA"
+    assert light["primary"] == "#7254D8"
+    assert get_semantic_colors("dark")["positive"] == "#65DFB2"
+    assert get_semantic_colors("light")["positive"] == "#087F5B"
+
+
+def test_all_6_pages_render_and_theme_toggles_cleanly() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     assert not at.exception
+    assert at.session_state["theme"] == "dark"
 
-    pages = [
-        "Executive Overview",
-        "Unit Economics",
-        "Experiment Lab",
-        "Customer Behaviour",
-        "Demand Forecast",
-        "Data Quality & SQL",
-    ]
-    for page in pages:
-        at.sidebar.radio[0].set_value(page).run()
-        assert not at.exception, f"Exception on page: {page}"
+    # Toggle to Light theme and verify persistence across navigation
+    at.button(key="theme_toggle_btn").click().run()
+    assert not at.exception
+    assert at.session_state["theme"] == "light"
+
+    for page_key in ["Economics", "Experiment", "Customers", "Forecast", "Data", "Overview"]:
+        at.button(key=f"nav_{page_key}").click().run()
+        assert not at.exception, f"Exception on page: {page_key}"
+        assert at.session_state["theme"] == "light"
+        assert at.session_state["active_page"] == page_key
 
 
 def test_executive_overview_defaults_to_night_and_switches_to_day() -> None:
@@ -56,7 +67,6 @@ def test_executive_overview_defaults_to_night_and_switches_to_day() -> None:
     at.run()
     assert not at.exception
 
-    # Default Executive Overview MUST show Post-launch Night KPIs, not combined
     default_values = [m.value for m in at.metric]
     assert "29,343" in default_values
     assert "₹1.39 Cr" in default_values
@@ -66,8 +76,8 @@ def test_executive_overview_defaults_to_night_and_switches_to_day() -> None:
     assert "80.31%" in default_values
     assert "₹77.13" not in default_values
 
-    # Switching Time Period to Day updates KPIs dynamically to Day metrics
-    at.sidebar.selectbox[1].set_value("Day").run()
+    # Switching horizontal Time Period selectbox to Day updates KPIs dynamically
+    at.selectbox(key="f_period").set_value("Day").run()
     assert not at.exception
     day_values = [m.value for m in at.metric]
     assert "1,44,383" in day_values
@@ -75,22 +85,28 @@ def test_executive_overview_defaults_to_night_and_switches_to_day() -> None:
     assert "₹97.17" in day_values
 
 
-def test_filters_and_empty_state() -> None:
+def test_horizontal_filters_hidden_on_fixed_pages_and_empty_state() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     assert not at.exception
 
-    # Filter to Bengaluru + Night
-    at.sidebar.multiselect[0].select("Bengaluru").run()
-    at.sidebar.selectbox[1].set_value("Night").run()
+    # Filter to Bengaluru + Night on Overview
+    at.multiselect(key="f_cities").select("Bengaluru").run()
+    at.selectbox(key="f_period").set_value("Night").run()
     assert not at.exception
     ben_values = [m.value for m in at.metric]
     assert "10,070" in ben_values
     assert "-₹1.77" in ben_values
 
-    # Force empty state (Pre-launch + Post-launch Week 1)
-    at.sidebar.selectbox[0].set_value("Pre-launch (Weeks 1–8)").run()
-    at.sidebar.multiselect[2].select(1).run()
+    # Verify transaction filters are hidden on fixed-scope Experiment page
+    at.button(key="nav_Experiment").click().run()
+    assert not at.exception
+    assert len(at.selectbox) == 0
+
+    # Return to Overview and force empty state (Pre-launch + Post-launch Week 1)
+    at.button(key="nav_Overview").click().run()
+    at.selectbox(key="f_scope").set_value("Pre-launch (Weeks 1–8)").run()
+    at.multiselect(key="f_weeks").select(1).run()
     assert not at.exception
     assert len(at.warning) >= 1
 
@@ -101,7 +117,6 @@ def test_simulator_scenario_and_breakeven_rounding() -> None:
     base_night = oe[oe["is_post_launch"] & oe["is_night"] & oe["night_enabled"]]
     total_fixed = float(sn["fixed_store_cost"].sum())
 
-    # Check 25% demand + 10% rider reduction scenario
     sim = run_interactive_simulation(base_night, total_fixed, 25, 10, 0, 0)
     assert np.isclose(sim["sim_contrib"], -61455.04, atol=1.0)
     assert isinstance(sim["remaining_order_gap"], int)
