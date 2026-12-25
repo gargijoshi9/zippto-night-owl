@@ -310,8 +310,11 @@ def inject_global_css(theme_name: str = "dark") -> None:
         }}
         .stSelectbox label p,
         .stMultiSelect label p,
-        .stSlider label p {{
-            color: var(--z-muted) !important;
+        .stSlider label p,
+        [data-testid="stSliderTickBarMin"],
+        [data-testid="stSliderTickBarMax"],
+        [data-testid="stSliderThumbValue"] {{
+            color: var(--z-text) !important;
             font-size: 0.76rem !important;
             font-weight: 500 !important;
         }}
