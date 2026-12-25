@@ -14,6 +14,7 @@ from src.dashboard_pages import (
 )
 from src.dashboard_utils import apply_order_filters, load_dashboard_data
 from src.ui.components import NAV_PAGES, render_horizontal_filters, render_top_nav
+from src.ui.landing import render_landing_page
 from src.ui.theme import inject_global_css
 
 
@@ -24,9 +25,8 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# Single authoritative page & theme resolution (query params stay in sync via on_click callbacks
-# and take precedence on direct URL loads or browser back/forward navigation).
-valid_pages = {item["key"] for item in NAV_PAGES}
+# Single authoritative page & theme resolution (Default: Landing, dark)
+valid_pages = {"Landing"} | {item["key"] for item in NAV_PAGES}
 qp_theme = st.query_params.get("theme", None)
 if qp_theme in ("dark", "light"):
     st.session_state["theme"] = qp_theme
@@ -37,13 +37,18 @@ qp_page = st.query_params.get("page", None)
 if qp_page in valid_pages:
     st.session_state["active_page"] = qp_page
 elif "active_page" not in st.session_state or st.session_state["active_page"] not in valid_pages:
-    st.session_state["active_page"] = "Overview"
+    st.session_state["active_page"] = "Landing"
 
 theme_name = st.session_state["theme"]
 active_page = st.session_state["active_page"]
 
 # Inject centralised Dark/Light theme CSS
 inject_global_css(theme_name)
+
+# Landing Page (no dashboard nav pills, no filters, no data loading required)
+if active_page == "Landing":
+    render_landing_page(theme_name=theme_name)
+    st.stop()
 
 # Top horizontal pill navigation + theme toggle (callbacks mutate state BEFORE render)
 render_top_nav(active_page, theme_name)
@@ -69,7 +74,7 @@ else:
     }
     filtered_df, filtered_sn, can_allocate_fixed = orders_econ, store_night_econ, True
 
-# Route to selected page
+# Route to selected dashboard page
 if active_page == "Overview":
     render_executive_overview(filtered_df, filtered_sn, can_allocate_fixed, data, filters, theme_name=theme_name)
 elif active_page == "Economics":

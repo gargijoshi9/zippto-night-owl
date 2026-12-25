@@ -56,12 +56,13 @@ def render_top_nav(active_page: str, theme_name: str) -> None:
 
     with col_brand:
         st.markdown(
-            f'<div style="display:flex;align-items:center;gap:9px;">'
+            f'<a href="?page=Landing&theme={theme_name}" target="_self" '
+            f'style="display:flex;align-items:center;gap:9px;text-decoration:none;cursor:pointer;">'
             f'{_owl_logo_svg(theme_name)}'
             f'<div>'
             f'<div style="font-weight:700;font-size:0.96rem;line-height:1.1;color:{t["text"]};">Zippto Night Owl</div>'
             f'<div style="font-size:0.70rem;color:{t["text_muted"]};line-height:1.1;">Delivery Economics</div>'
-            f'</div></div>',
+            f'</div></a>',
             unsafe_allow_html=True,
         )
 

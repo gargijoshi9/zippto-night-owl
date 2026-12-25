@@ -1,4 +1,4 @@
-"""Automated Streamlit smoke, theme, pill-navigation, filter, and reconciliation tests."""
+"""Automated Streamlit smoke, landing, theme, pill-navigation, filter, and reconciliation tests."""
 
 from __future__ import annotations
 
@@ -48,15 +48,41 @@ def test_dark_and_light_theme_tokens() -> None:
     assert get_semantic_colors("light")["positive"] == "#087F5B"
 
 
+def test_landing_page_default_no_spoilers_and_navigation() -> None:
+    at = AppTest.from_file(APP_PATH, default_timeout=30)
+    at.run()
+    assert not at.exception
+    assert at.session_state["active_page"] == "Landing"
+    assert at.session_state["theme"] == "dark"
+    assert len(at.selectbox) == 0  # Filters hidden on Landing
+
+    md = _all_markdown_text(at)
+    assert "midnight delivery" in md
+    assert "3,40,249" in md
+    assert "42,000" in md
+    # No final financial conclusions revealed on Landing
+    assert "-₹6.32 L" not in md
+    assert "-₹21.52" not in md
+
+    # View Report button opens Data page
+    at.button(key="landing_report").click().run()
+    assert not at.exception
+    assert at.session_state["active_page"] == "Data"
+
+
 def test_all_6_pages_render_and_theme_toggles_cleanly() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=30)
     at.run()
     assert not at.exception
-    assert at.session_state["theme"] == "dark"
 
-    # Toggle to Light theme and verify persistence across navigation
+    # Toggle to Light theme on Landing and enter Dashboard
     at.button(key="theme_toggle_btn").click().run()
     assert not at.exception
+    assert at.session_state["theme"] == "light"
+
+    at.button(key="landing_explore").click().run()
+    assert not at.exception
+    assert at.session_state["active_page"] == "Overview"
     assert at.session_state["theme"] == "light"
 
     for page_key in ["Economics", "Experiment", "Customers", "Forecast", "Data", "Overview", "Forecast", "Economics"]:
@@ -65,7 +91,6 @@ def test_all_6_pages_render_and_theme_toggles_cleanly() -> None:
         assert at.session_state["theme"] == "light"
         assert at.session_state["active_page"] == page_key
         assert at.query_params["page"] == page_key
-        # Exactly one nav button must be highlighted as primary, matching active_page
         primary_nav = [
             k for k in ["Overview", "Economics", "Experiment", "Customers", "Forecast", "Data"]
             if at.button(key=f"nav_{k}").proto.type == "primary"
@@ -75,6 +100,7 @@ def test_all_6_pages_render_and_theme_toggles_cleanly() -> None:
 
 def test_executive_overview_defaults_to_night_and_switches_to_day() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=30)
+    at.query_params["page"] = "Overview"
     at.run()
     assert not at.exception
     assert at.selectbox(key="f_period").value == "Night"
@@ -92,7 +118,6 @@ def test_executive_overview_defaults_to_night_and_switches_to_day() -> None:
     assert "+14.85%" in md
     assert "₹77.13" not in md
 
-    # Switching Time Period selectbox to Day updates KPIs dynamically to Day metrics
     at.selectbox(key="f_period").set_value("Day").run()
     assert not at.exception
     day_md = _all_markdown_text(at)
@@ -103,28 +128,25 @@ def test_executive_overview_defaults_to_night_and_switches_to_day() -> None:
 
 def test_horizontal_filters_guided_nav_and_empty_state() -> None:
     at = AppTest.from_file(APP_PATH, default_timeout=30)
+    at.query_params["page"] = "Overview"
     at.run()
     assert not at.exception
 
-    # Filter to Bengaluru on Overview (Night is default)
     at.multiselect(key="f_cities").select("Bengaluru").run()
     assert not at.exception
     ben_md = _all_markdown_text(at)
     assert "10,070" in ben_md
     assert "-₹1.77" in ben_md
 
-    # Guided navigation button jumps to Economics while preserving city filter
     at.button(key="next_Economics").click().run()
     assert not at.exception
     assert at.session_state["active_page"] == "Economics"
     assert at.session_state["f_cities"] == ["Bengaluru"]
 
-    # Verify transaction filters are hidden on fixed-scope Experiment page
     at.button(key="nav_Experiment").click().run()
     assert not at.exception
     assert len(at.selectbox) == 0
 
-    # Return to Overview and force empty state (Pre-launch + Post-launch Week 1)
     at.button(key="nav_Overview").click().run()
     at.selectbox(key="f_scope").set_value("Pre-launch (Weeks 1–8)").run()
     at.multiselect(key="f_weeks").select(1).run()
