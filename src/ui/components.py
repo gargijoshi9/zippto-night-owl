@@ -54,21 +54,21 @@ def render_top_nav(active_page: str, theme_name: str) -> tuple[str, str]:
         )
 
     with col_nav:
-        with st.container(border=True):
-            nav_cols = st.columns(len(NAV_PAGES))
-            selected_page = active_page
-            for idx, item in enumerate(NAV_PAGES):
-                is_active = item["key"] == active_page
-                btn_type = "primary" if is_active else "secondary"
-                if nav_cols[idx].button(
-                    item["label"],
-                    key=f"nav_{item['key']}",
-                    type=btn_type,
-                    use_container_width=True,
-                ):
-                    selected_page = item["key"]
-                    st.session_state["active_page"] = selected_page
-                    st.query_params["page"] = selected_page
+        nav_cols = st.columns(len(NAV_PAGES))
+        selected_page = active_page
+        for idx, item in enumerate(NAV_PAGES):
+            is_active = item["key"] == active_page
+            btn_type = "primary" if is_active else "secondary"
+            if nav_cols[idx].button(
+                item["label"],
+                key=f"nav_{item['key']}",
+                type=btn_type,
+                use_container_width=True,
+            ):
+                if item["key"] != active_page:
+                    st.session_state["active_page"] = item["key"]
+                    st.query_params["page"] = item["key"]
+                    st.rerun()
 
     with col_toggle:
         next_theme = "light" if theme_name == "dark" else "dark"

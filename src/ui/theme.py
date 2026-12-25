@@ -264,15 +264,40 @@ def inject_global_css(theme_name: str = "dark") -> None:
             color: var(--z-pill-text) !important;
         }}
 
-        /* Compact Selectboxes, Multiselects, Popovers & Dropdown Menus (Light + Dark fixed!) */
+        /* Compact Selectboxes, Multiselects, Popovers, Dropdown Menus & Segmented Controls (Light + Dark fixed!) */
+        div[data-baseweb="select"],
+        div[data-baseweb="select"] > div,
+        div[data-baseweb="select"] > div > div,
+        div[data-baseweb="input"] > div,
+        [data-testid="stPopover"] > div > button,
+        [data-testid="stSegmentedControl"] button {{
+            background-color: var(--z-surface) !important;
+            border-color: var(--z-border) !important;
+            color: var(--z-text) !important;
+        }}
         div[data-baseweb="select"] > div,
         div[data-baseweb="input"] > div,
         [data-testid="stPopover"] > div > button {{
-            background-color: var(--z-surface) !important;
             border: 1px solid var(--z-border) !important;
             border-radius: 12px !important;
-            color: var(--z-text) !important;
             min-height: 38px !important;
+        }}
+        [data-testid="stSegmentedControl"] button p,
+        [data-testid="stSegmentedControl"] button span {{
+            color: var(--z-text) !important;
+        }}
+        [data-testid="stSegmentedControl"] button[aria-pressed="true"],
+        [data-testid="stSegmentedControl"] button[data-selected="true"],
+        [data-testid="stSegmentedControl"] button[kind="segmented_controlActive"] {{
+            background-color: var(--z-pill-bg) !important;
+            border-color: var(--z-pill-bg) !important;
+            color: var(--z-pill-text) !important;
+        }}
+        [data-testid="stSegmentedControl"] button[aria-pressed="true"] p,
+        [data-testid="stSegmentedControl"] button[aria-pressed="true"] span,
+        [data-testid="stSegmentedControl"] button[kind="segmented_controlActive"] p,
+        [data-testid="stSegmentedControl"] button[kind="segmented_controlActive"] span {{
+            color: var(--z-pill-text) !important;
         }}
         div[data-baseweb="select"] span,
         div[data-baseweb="select"] div,
@@ -298,6 +323,7 @@ def inject_global_css(theme_name: str = "dark") -> None:
         }}
         div[data-baseweb="popover"],
         div[data-baseweb="popover"] > div,
+        div[data-baseweb="popover"] div,
         ul[role="listbox"],
         ul[role="listbox"] li {{
             background-color: var(--z-surface) !important;

@@ -159,7 +159,7 @@ def render_executive_overview(
         f'</div>'
         f'<div style="display:flex;gap:18px;font-size:0.84rem;font-weight:600;">'
         f'<span style="color:{t["positive"]};">+{exp_orders_row["rel_lift_pct"]:.2f}% <span style="font-weight:400;color:{t["text_muted"]};">orders/user</span></span>'
-        f'<span style="color:{t["negative"]};">{exp_var_row["abs_diff"]:+.2f} INR <span style="font-weight:400;color:{t["text_muted"]};">var. contrib/user</span></span>'
+        f'<span style="color:{t["negative"]};">{format_inr(exp_var_row["abs_diff"])} <span style="font-weight:400;color:{t["text_muted"]};">contribution/user</span></span>'
         f'</div></div></div></div>',
         unsafe_allow_html=True,
     )
@@ -332,15 +332,17 @@ def render_executive_overview(
                     marker_color=[sem["positive"] if day_cpo >= 0 else sem["negative"], sem["positive"] if night_cpo >= 0 else sem["negative"]],
                     text=[f"{'+' if v >= 0 else ''}{format_inr(v)}/order" for v in (day_cpo, night_cpo)],
                     textposition="outside",
+                    cliponaxis=False,
                     hovertemplate="<b>%{y}</b><br>Contribution: ₹%{x:,.2f}/order<extra></extra>",
                 )
             )
             fig_nvd.add_vline(x=0, line_dash="dash", line_color=sem["muted"])
-            x_pad = max(abs(day_cpo), abs(night_cpo), 20.0) * 0.42
+            x_min_pad = max(abs(night_cpo), 45.0) * 1.15
+            x_max_pad = max(abs(day_cpo), 45.0) * 0.65
             apply_chart_theme(fig_nvd, height=270, theme_name=theme_name)
             fig_nvd.update_layout(
-                margin=dict(l=10, r=24, t=12, b=10),
-                xaxis=dict(range=[min(night_cpo, 0) - x_pad, max(day_cpo, 0) + x_pad], title="INR / Order"),
+                margin=dict(l=16, r=32, t=12, b=10),
+                xaxis=dict(range=[min(night_cpo, 0) - x_min_pad, max(day_cpo, 0) + x_max_pad], title="INR / Order"),
             )
             st.plotly_chart(fig_nvd, use_container_width=True, config={"displayModeBar": False})
 
@@ -432,7 +434,7 @@ def render_executive_overview(
                 )
             )
             fig_hm.add_vrect(x0=-0.5, x1=3.5, line_width=1.5, line_dash="dot", line_color=sem["night"])
-            apply_chart_theme(fig_hm, height=255, theme_name=theme_name)
+            apply_chart_theme(fig_hm, height=280, theme_name=theme_name)
             fig_hm.update_layout(
                 margin=dict(l=8, r=8, t=10, b=10),
                 xaxis=dict(dtick=2, title="Hour (IST)"),
@@ -517,24 +519,28 @@ def render_executive_overview(
 
             cards_html = "".join(
                 f'<div style="background:{t["elevated"]};border:1px solid {t["border"]};'
-                f'border-left:3px solid {accent};border-radius:12px;padding:14px 16px;">'
+                f'border-left:3px solid {accent};border-radius:12px;padding:16px 18px;flex:1;'
+                f'display:flex;flex-direction:column;justify-content:center;">'
                 f'<div style="font-weight:600;font-size:0.88rem;color:{t["text"]};margin-bottom:5px;">{title}</div>'
                 f'<div style="font-size:0.82rem;color:{t["text_muted"]};line-height:1.45;">{body}</div>'
                 f'</div>'
                 for title, body, accent in insight_cards
             )
             st.markdown(
-                f'<div style="display:flex;flex-direction:column;justify-content:space-between;'
-                f'gap:16px;min-height:425px;padding-top:4px;">{cards_html}</div>',
+                f'<div style="display:flex;flex-direction:column;gap:16px;padding:4px 0 12px 0;">{cards_html}</div>',
                 unsafe_allow_html=True,
             )
 
     # --------------------------------------------------------------------------
-    # GUIDED NAVIGATION
+    # GUIDED NAVIGATION (centered, no outer bordered container or subtitle)
     # --------------------------------------------------------------------------
-    st.markdown("<div style='height:8px;'></div>", unsafe_allow_html=True)
-    with st.container(border=True):
-        render_guided_next_page("Economics", "Explore unit economics", "See where each rupee goes.", theme_name=theme_name)
+    st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
+    _, btn_col, _ = st.columns([2, 1.5, 2])
+    with btn_col:
+        if st.button("Explore unit economics →", key="next_Economics", use_container_width=True):
+            st.session_state["active_page"] = "Economics"
+            st.query_params["page"] = "Economics"
+            st.rerun()
 
 
 # ==============================================================================
