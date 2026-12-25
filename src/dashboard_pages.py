@@ -534,13 +534,18 @@ def render_executive_overview(
     # --------------------------------------------------------------------------
     # GUIDED NAVIGATION (centered, no outer bordered container or subtitle)
     # --------------------------------------------------------------------------
+    from src.ui.components import _navigate_to
+
     st.markdown("<div style='height:14px;'></div>", unsafe_allow_html=True)
     _, btn_col, _ = st.columns([2, 1.5, 2])
     with btn_col:
-        if st.button("Explore unit economics →", key="next_Economics", use_container_width=True):
-            st.session_state["active_page"] = "Economics"
-            st.query_params["page"] = "Economics"
-            st.rerun()
+        st.button(
+            "Explore unit economics →",
+            key="next_Economics",
+            on_click=_navigate_to,
+            args=("Economics",),
+            use_container_width=True,
+        )
 
 
 # ==============================================================================

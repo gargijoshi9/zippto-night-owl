@@ -59,11 +59,18 @@ def test_all_6_pages_render_and_theme_toggles_cleanly() -> None:
     assert not at.exception
     assert at.session_state["theme"] == "light"
 
-    for page_key in ["Economics", "Experiment", "Customers", "Forecast", "Data", "Overview"]:
+    for page_key in ["Economics", "Experiment", "Customers", "Forecast", "Data", "Overview", "Forecast", "Economics"]:
         at.button(key=f"nav_{page_key}").click().run()
         assert not at.exception, f"Exception on page: {page_key}"
         assert at.session_state["theme"] == "light"
         assert at.session_state["active_page"] == page_key
+        assert at.query_params["page"] == page_key
+        # Exactly one nav button must be highlighted as primary, matching active_page
+        primary_nav = [
+            k for k in ["Overview", "Economics", "Experiment", "Customers", "Forecast", "Data"]
+            if at.button(key=f"nav_{k}").proto.type == "primary"
+        ]
+        assert primary_nav == [page_key], f"Expected active pill [{page_key}], got {primary_nav}"
 
 
 def test_executive_overview_defaults_to_night_and_switches_to_day() -> None:

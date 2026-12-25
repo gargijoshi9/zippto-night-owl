@@ -24,15 +24,20 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# Resolve persisted theme & page from query_params or session_state (Default: dark, Overview)
+# Single authoritative page & theme resolution (query params stay in sync via on_click callbacks
+# and take precedence on direct URL loads or browser back/forward navigation).
 valid_pages = {item["key"] for item in NAV_PAGES}
 qp_theme = st.query_params.get("theme", None)
-if "theme" not in st.session_state:
-    st.session_state["theme"] = qp_theme if qp_theme in ("dark", "light") else "dark"
+if qp_theme in ("dark", "light"):
+    st.session_state["theme"] = qp_theme
+elif "theme" not in st.session_state:
+    st.session_state["theme"] = "dark"
 
 qp_page = st.query_params.get("page", None)
-if "active_page" not in st.session_state:
-    st.session_state["active_page"] = qp_page if qp_page in valid_pages else "Overview"
+if qp_page in valid_pages:
+    st.session_state["active_page"] = qp_page
+elif "active_page" not in st.session_state or st.session_state["active_page"] not in valid_pages:
+    st.session_state["active_page"] = "Overview"
 
 theme_name = st.session_state["theme"]
 active_page = st.session_state["active_page"]
@@ -40,8 +45,8 @@ active_page = st.session_state["active_page"]
 # Inject centralised Dark/Light theme CSS
 inject_global_css(theme_name)
 
-# Top horizontal pill navigation + theme toggle
-active_page, theme_name = render_top_nav(active_page, theme_name)
+# Top horizontal pill navigation + theme toggle (callbacks mutate state BEFORE render)
+render_top_nav(active_page, theme_name)
 
 data = load_dashboard_data()
 orders_econ = data["orders_econ"]

@@ -37,7 +37,19 @@ def _owl_logo_svg(theme_name: str) -> str:
     )
 
 
-def render_top_nav(active_page: str, theme_name: str) -> tuple[str, str]:
+def _navigate_to(page_key: str) -> None:
+    """Authoritative navigation callback executed BEFORE app rerenders."""
+    st.session_state["active_page"] = page_key
+    st.query_params["page"] = page_key
+
+
+def _toggle_theme(next_theme: str) -> None:
+    """Authoritative theme callback executed BEFORE app rerenders."""
+    st.session_state["theme"] = next_theme
+    st.query_params["theme"] = next_theme
+
+
+def render_top_nav(active_page: str, theme_name: str) -> None:
     """Render compact horizontal pill navigation with brand mark and circular sun/moon toggle."""
     t = get_theme(theme_name)
     col_brand, col_nav, col_toggle = st.columns([2.2, 6.4, 0.7], vertical_alignment="center")
@@ -55,36 +67,30 @@ def render_top_nav(active_page: str, theme_name: str) -> tuple[str, str]:
 
     with col_nav:
         nav_cols = st.columns(len(NAV_PAGES))
-        selected_page = active_page
         for idx, item in enumerate(NAV_PAGES):
             is_active = item["key"] == active_page
             btn_type = "primary" if is_active else "secondary"
-            if nav_cols[idx].button(
+            nav_cols[idx].button(
                 item["label"],
                 key=f"nav_{item['key']}",
                 type=btn_type,
+                on_click=_navigate_to,
+                args=(item["key"],),
                 use_container_width=True,
-            ):
-                if item["key"] != active_page:
-                    st.session_state["active_page"] = item["key"]
-                    st.query_params["page"] = item["key"]
-                    st.rerun()
+            )
 
     with col_toggle:
         next_theme = "light" if theme_name == "dark" else "dark"
         toggle_icon = ":material/light_mode:" if theme_name == "dark" else ":material/dark_mode:"
-        if st.button(
+        st.button(
             "",
             icon=toggle_icon,
             key="theme_toggle_btn",
+            on_click=_toggle_theme,
+            args=(next_theme,),
             use_container_width=True,
             help=f"Switch to {next_theme.title()} theme",
-        ):
-            st.session_state["theme"] = next_theme
-            st.query_params["theme"] = next_theme
-            st.rerun()
-
-    return selected_page, st.session_state.get("theme", theme_name)
+        )
 
 
 def render_horizontal_filters(orders_econ: Any, theme_name: str) -> dict[str, Any]:
