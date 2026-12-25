@@ -40,7 +40,7 @@ ORDER BY time_period DESC","Night baskets are ~INR 100 smaller than daytime bask
 FROM orders_economics
 WHERE (created_at_ist AT TIME ZONE 'Asia/Kolkata') >= TIMESTAMP '2026-09-28 00:00:00'
 GROUP BY 1
-ORDER BY time_period DESC",Night deliveries are substantially more punctual than daytime deliveries due to lower road congestion.
+ORDER BY time_period DESC",Night deliveries achieve a higher on-time rate than daytime deliveries.
 6,What is the contribution margin per order for night and for day orders since launch?,Night: INR -21.52 | Day: INR 97.17,INR / order,"SELECT
     time_period,
     COUNT(*) AS delivered_orders,

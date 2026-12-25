@@ -117,7 +117,7 @@ def answer_all_business_questions(
         5: (
             f"Night: {q5_map['Night']:.2f}% | Day: {q5_map['Day']:.2f}%",
             "%",
-            "Night deliveries are substantially more punctual than daytime deliveries due to lower road congestion.",
+            "Night deliveries achieve a higher on-time rate than daytime deliveries.",
         ),
         6: (
             f"Night: INR {q6_map['Night']:,.2f} | Day: INR {q6_map['Day']:,.2f}",
