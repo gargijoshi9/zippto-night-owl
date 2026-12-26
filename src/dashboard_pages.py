@@ -20,7 +20,6 @@ from src.dashboard_utils import (
 )
 from src.economics_enhancements import (
     STRATEGY_ORDER,
-    build_breakeven_heatmap_data,
     build_store_strategy_table,
 )
 from src.ui.components import (
@@ -771,26 +770,50 @@ def render_unit_economics(
             )
             render_styled_table(recon_disp)
 
-    # Row 2b: Store Strategy — Decision Engine
+    # Row 2b: Store Strategy Recommendations
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
-    strategy_df = build_store_strategy_table(full_sn, fixed_cost_per_store_night=cost_per_night)
-    cat_tone_map = {
-        "Maintain": ("positive", t["positive"]),
-        "Optimise": ("neutral", t["secondary"]),
-        "Restructure": ("neutral", t["highlight"]),
-        "Review Operations": ("negative", t["negative"]),
+    strategy_df = build_store_strategy_table(full_sn, fixed_cost_per_store_night=cost_per_night).copy()
+    # Demand Gap (%) = (break-even orders - actual average orders) / break-even orders × 100
+    strategy_df["demand_gap_pct"] = np.where(
+        strategy_df["breakeven_orders_per_night"].notna() & (strategy_df["breakeven_orders_per_night"] > 0),
+        (strategy_df["breakeven_orders_per_night"] - strategy_df["avg_orders_per_night"])
+        / strategy_df["breakeven_orders_per_night"]
+        * 100.0,
+        np.nan,
+    )
+
+    def _classify_store_rec(row: pd.Series) -> str:
+        if float(row["total_contribution"]) > 0:
+            return "Maintain"
+        gap_pct = row["demand_gap_pct"]
+        if pd.isna(gap_pct):
+            return "Review Operations"
+        if float(gap_pct) <= 10.0:
+            return "Optimise"
+        if float(gap_pct) <= 30.0:
+            return "Restructure"
+        return "Review Operations"
+
+    strategy_df["recommended_action"] = strategy_df.apply(_classify_store_rec, axis=1)
+
+    orange_col = "#F59E0B" if theme_name == "dark" else "#D97706"
+    rec_colors = {
+        "Maintain": t["positive"],          # Green
+        "Optimise": t["primary"],           # Purple
+        "Restructure": orange_col,          # Orange
+        "Review Operations": t["negative"], # Red
     }
 
     with st.container(border=True):
         render_section_header(
-            "Store strategy",
-            "Decision-support guidance across all 16 night-enabled stores · proposed management rules",
+            "Store Strategy Recommendations",
+            "Dynamic decision-support view across all night-enabled stores · proposed business rules",
             theme_name=theme_name,
         )
-        cat_counts = strategy_df["recommendation"].value_counts().to_dict()
+        cat_counts = strategy_df["recommended_action"].value_counts().to_dict()
         sc_cols = st.columns(4, gap="small")
         for idx, cat in enumerate(STRATEGY_ORDER):
-            _, accent = cat_tone_map[cat]
+            accent = rec_colors[cat]
             cnt = int(cat_counts.get(cat, 0))
             sc_cols[idx].markdown(
                 f'<div style="background:{t["elevated"]};border:1px solid {t["border"]};'
@@ -801,69 +824,55 @@ def render_unit_economics(
                 unsafe_allow_html=True,
             )
 
-        sf1, sf2, sf3 = st.columns([1.4, 1.6, 1.4], gap="small")
-        city_opts = sorted(strategy_df["city"].unique().tolist())
-        sel_strat_cities = sf1.multiselect("Filter city", city_opts, placeholder="All cities", key="ue_strat_city")
-        sel_strat_cats = sf2.multiselect("Filter recommendation", list(STRATEGY_ORDER), placeholder="All actions", key="ue_strat_cat")
-        sort_choice = sf3.selectbox(
-            "Sort by",
-            ["Contribution (Low → High)", "Contribution (High → Low)", "Required Growth % (High → Low)", "Avg Orders / Night (High → Low)", "Store ID (A → Z)"],
-            key="ue_strat_sort",
+        sel_strat_cats = st.multiselect(
+            "Filter by recommendation",
+            list(STRATEGY_ORDER),
+            placeholder="All recommendations",
+            key="ue_strat_rec_filter",
         )
 
         strat_view = strategy_df.copy()
-        if sel_strat_cities:
-            strat_view = strat_view[strat_view["city"].isin(sel_strat_cities)]
         if sel_strat_cats:
-            strat_view = strat_view[strat_view["recommendation"].isin(sel_strat_cats)]
-
-        if sort_choice == "Contribution (Low → High)":
-            strat_view = strat_view.sort_values("total_contribution", ascending=True)
-        elif sort_choice == "Contribution (High → Low)":
-            strat_view = strat_view.sort_values("total_contribution", ascending=False)
-        elif sort_choice == "Required Growth % (High → Low)":
-            strat_view = strat_view.sort_values("required_demand_growth_pct", ascending=False, na_position="first")
-        elif sort_choice == "Avg Orders / Night (High → Low)":
-            strat_view = strat_view.sort_values("avg_orders_per_night", ascending=False)
-        else:
-            strat_view = strat_view.sort_values("store_id", ascending=True)
+            strat_view = strat_view[strat_view["recommended_action"].isin(sel_strat_cats)]
+        strat_view = strat_view.sort_values("demand_gap_pct", ascending=True, na_position="last")
 
         if strat_view.empty:
-            st.caption("No stores match the selected strategy filters.")
+            st.caption("No stores match the selected recommendation filter.")
         else:
+            def _action_pill(label: str) -> str:
+                c = rec_colors[label]
+                return (
+                    f'<span style="display:inline-block;padding:2px 10px;border-radius:999px;'
+                    f'border:1px solid {c};color:{c};font-size:0.73rem;font-weight:600;">{label}</span>'
+                )
+
             strat_disp = pd.DataFrame({
-                "Store": strat_view["store_id"],
+                "Store ID": strat_view["store_id"],
                 "City": strat_view["city"],
-                "Night Orders": [format_indian_number(v) for v in strat_view["total_night_orders"]],
-                "Avg / Night": [f"{v:.1f}" for v in strat_view["avg_orders_per_night"]],
-                "Var. Contrib / Order": [format_inr(v) if pd.notna(v) else "N/A" for v in strat_view["variable_contrib_per_order"]],
-                "Fixed / Night": [format_inr(v, decimals=0) for v in strat_view["fixed_cost_per_night"]],
-                "Break-Even": [f"{int(v)}" if pd.notna(v) else "N/A" for v in strat_view["breakeven_orders_per_night"]],
-                "Order Gap": [f"+{v:.1f}" if pd.notna(v) and v > 0 else ("0" if pd.notna(v) else "N/A") for v in strat_view["order_gap_to_breakeven"]],
-                "Req. Growth": [f"{v:.1f}%" if pd.notna(v) else "N/A" for v in strat_view["required_demand_growth_pct"]],
-                "Total Contrib": [format_inr(v) for v in strat_view["total_contribution"]],
-                "Action": [
-                    render_status_badge(rec, cat_tone_map[rec][0], theme_name)
-                    for rec in strat_view["recommendation"]
+                "Avg Orders/Night": [f"{v:.2f}" for v in strat_view["avg_orders_per_night"]],
+                "Break-even Orders": [
+                    f"{int(v)}" if pd.notna(v) else "N/A"
+                    for v in strat_view["breakeven_orders_per_night"]
                 ],
-                "Why": [
-                    f'<div style="white-space:normal;min-width:210px;max-width:280px;line-height:1.35;font-size:0.78rem;">{exp}</div>'
-                    for exp in strat_view["explanation"]
+                "Demand Gap (%)": [
+                    f"{v:+.1f}%" if pd.notna(v) else "N/A"
+                    for v in strat_view["demand_gap_pct"]
+                ],
+                "Recommended Action": [
+                    _action_pill(rec) for rec in strat_view["recommended_action"]
                 ],
             })
             render_styled_table(strat_disp)
 
-        with st.expander("Store strategy methodology & formulas"):
+        with st.expander("Classification rules (proposed business rules)"):
             st.markdown(
-                """- **Break-even orders / night** = `CEIL(Fixed cost per night / Variable contribution per order)`
-- **Required additional orders** = `MAX(0, Break-even orders − Average orders per night)`
-- **Required demand growth (%)** = `(Required additional orders / Average orders per night) × 100`
-- **Proposed management rules** (decision-support thresholds, *not* statistically derived conclusions):
-  - **Maintain**: Total contribution ≥ ₹0
-  - **Optimise**: Loss-making, requiring ≤ 10% demand growth
-  - **Restructure**: Loss-making, requiring > 10% and ≤ 30% demand growth
-  - **Review Operations**: Requiring > 30% demand growth, zero night demand, or non-positive variable contribution per order
-- All eligible operating nights (including zero-order nights) are retained. Actions provide decision-support guidance rather than automatic permanent closure recommendations."""
+                """- **Formula:** `Demand Gap (%) = (Break-even Orders − Actual Avg Orders/Night) / Break-even Orders × 100`
+  *(Negative values indicate the store already exceeds break-even volume.)*
+- **Proposed business rules** *(decision-support thresholds, not statistically derived cutoffs)*:
+  - **Maintain (Green):** Positive total contribution (`> ₹0`).
+  - **Optimise (Purple):** Loss-making with `≤ 10%` demand gap.
+  - **Restructure (Orange):** Loss-making with `> 10%` and `≤ 30%` demand gap.
+  - **Review Operations (Red):** `> 30%` demand gap, zero night demand, or non-positive variable contribution per order."""
             )
 
     # Row 3: Signature What-If Simulator Bento Panel
@@ -929,31 +938,62 @@ def render_unit_economics(
 - Hypothetical outputs are unit-economics simulations, not forecasts or causal predictions."""
             )
 
-    # Row 4: Break-Even Sensitivity Heatmap
+    # Row 4: Break-Even Sensitivity Analysis Heatmap (reflects rider & fixed cost sliders)
     st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
-    hm_orders = df[df["is_night"] & df["night_enabled"]] if scope_lbl != "Day" else df.iloc[0:0]
-    hm_fixed = float(sn["fixed_store_cost"].sum()) if (can_allocate_fixed and scope_lbl != "Day") else total_fixed_network
-    if hm_orders.empty or not can_allocate_fixed or scope_lbl == "Day":
-        hm_orders = base_post_night
-        hm_fixed = total_fixed_network
-        hm_scope_note = "Full 8-week post-launch night network (fixed overhead applies only to night-enabled stores)"
-    else:
-        active_cities_hm = sorted(hm_orders["city"].unique().tolist())
-        city_txt = ", ".join(active_cities_hm) if len(active_cities_hm) < 4 else "All 4 cities"
-        hm_scope_note = f"{city_txt} · {format_indian_number(len(hm_orders))} baseline night orders · {format_inr(hm_fixed, compact=True)} fixed cost"
+    hm_demand_range = list(range(0, 55, 5))  # 0% to 50%, step 5%
+    hm_fee_range = list(range(0, 30, 5))     # ₹0 to ₹25, step ₹5
 
-    hm = build_breakeven_heatmap_data(hm_orders, hm_fixed)
+    hm_base_orders = len(base_post_night)
+    hm_z_contrib = np.zeros((len(hm_fee_range), len(hm_demand_range)), dtype=float)
+    hm_z_orders = np.zeros((len(hm_fee_range), len(hm_demand_range)), dtype=float)
+    hm_z_cpo = np.zeros((len(hm_fee_range), len(hm_demand_range)), dtype=float)
+
+    for i, fee in enumerate(hm_fee_range):
+        for j, dem_g in enumerate(hm_demand_range):
+            sc = run_interactive_simulation(
+                base_post_night, total_fixed_network, dem_g, r_pct, f_pct, fee
+            )
+            hm_z_contrib[i, j] = sc["sim_contrib"]
+            hm_z_orders[i, j] = sc["sim_orders"]
+            hm_z_cpo[i, j] = sc["sim_cpo"]
+
+    # Exact break-even boundary curve under current rider/fixed cost sliders
+    r_mult = 1.0 - r_pct / 100.0
+    f_mult = 1.0 - f_pct / 100.0
+    adj_net_rev = float(base_post_night["net_revenue"].sum())
+    adj_rider = float(base_post_night["rider_cost"].sum()) * r_mult
+    adj_pkg = float(base_post_night["packaging_cost"].sum())
+    adj_var_cpo = (adj_net_rev - adj_rider - adj_pkg) / hm_base_orders if hm_base_orders > 0 else 0.0
+    adj_fixed = total_fixed_network * f_mult
+
+    b_demand, b_fee = [], []
+    for dem_f in np.linspace(0.0, 50.0, 101):
+        proj_ord = hm_base_orders * (1.0 + dem_f / 100.0)
+        if proj_ord > 0:
+            req_fee = (adj_fixed / proj_ord) - adj_var_cpo
+            if 0.0 <= req_fee <= 25.0:
+                b_demand.append(float(dem_f))
+                b_fee.append(float(req_fee))
+
+    # Minimum tested fee (₹0..₹25) required to break even at the selected demand growth (d_pct)
+    min_tested_fee: int | None = None
+    for fee in hm_fee_range:
+        sc_sel = run_interactive_simulation(
+            base_post_night, total_fixed_network, d_pct, r_pct, f_pct, fee
+        )
+        if sc_sel["sim_contrib"] >= 0:
+            min_tested_fee = fee
+            break
 
     with st.container(border=True):
         render_section_header(
-            "What Would Make Night Delivery Profitable?",
-            f"Break-even sensitivity heatmap · {hm_scope_note}",
+            "Break-Even Sensitivity Analysis",
+            f"Projected 8-week night contribution · reflects Rider cost −{r_pct}% & Fixed cost −{f_pct}% sliders",
             theme_name=theme_name,
         )
-        x_labels_hm = [f"{d:+d}%" for d in hm["demand_changes"]]
-        y_labels_hm = [f"+₹{f}" for f in hm["fee_steps"]]
+        x_labels_hm = [f"+{d}%" if d > 0 else "0%" for d in hm_demand_range]
+        y_labels_hm = [f"+₹{f}" if f > 0 else "₹0" for f in hm_fee_range]
 
-        # Diverging scale centered strictly at ₹0 (red = negative, neutral around 0, green = positive)
         def _fmt_hm_cell(v: float) -> str:
             av = abs(float(v))
             s = "−" if v < 0 else ("+" if v > 0 else "")
@@ -965,25 +1005,20 @@ def render_unit_economics(
                 return f"{s}₹{av / 1e3:.0f}k"
             return f"{s}₹{av:.0f}"
 
-        z_vals = hm["z_contrib"]
-        z_abs = max(float(np.max(np.abs(z_vals))), 1.0)
-        text_labels = [[_fmt_hm_cell(v) for v in row] for row in z_vals]
-        customdata = np.stack([hm["z_orders"], hm["z_cpo"]], axis=-1)
+        z_abs = max(float(np.max(np.abs(hm_z_contrib))), 1.0)
+        text_labels = [[_fmt_hm_cell(v) for v in row] for row in hm_z_contrib]
+        customdata = np.stack([hm_z_orders, hm_z_cpo], axis=-1)
 
         if theme_name == "dark":
-            neutral_hex = "#23283A"
-            neg_hex = "#D65B68"
-            pos_hex = "#2EA97F"
+            neutral_hex, neg_hex, pos_hex = "#23283A", "#D65B68", "#2EA97F"
         else:
-            neutral_hex = "#F1F3F8"
-            neg_hex = "#CE4052"
-            pos_hex = "#087F5B"
+            neutral_hex, neg_hex, pos_hex = "#F1F3F8", "#CE4052", "#087F5B"
 
         fig_hm = go.Figure(
             data=go.Heatmap(
-                z=z_vals,
-                x=hm["demand_changes"],
-                y=hm["fee_steps"],
+                z=hm_z_contrib,
+                x=hm_demand_range,
+                y=hm_fee_range,
                 zmin=-z_abs,
                 zmid=0.0,
                 zmax=z_abs,
@@ -993,14 +1028,14 @@ def render_unit_economics(
                 textfont=dict(size=10, color=t["text"]),
                 customdata=customdata,
                 hovertemplate=(
-                    "<b>Demand change: %{x:+d}%</b> · <b>Extra fee: +₹%{y}</b><br>"
+                    "<b>Demand growth: +%{x}%</b> · <b>Additional fee: ₹%{y}</b><br>"
                     "Projected orders: %{customdata[0]:,.0f}<br>"
-                    "Total contribution: ₹%{z:,.0f}<br>"
-                    "Contribution / order: ₹%{customdata[1]:,.2f}"
+                    "Projected contribution: ₹%{z:,.0f}<br>"
+                    "Margin / order: ₹%{customdata[1]:,.2f}"
                     "<extra></extra>"
                 ),
                 colorbar=dict(
-                    title=dict(text="Total Contrib (₹)", font=dict(color=t["text_muted"], size=11)),
+                    title=dict(text="Contribution (₹)", font=dict(color=t["text_muted"], size=11)),
                     tickfont=dict(color=t["text_muted"], size=10),
                 ),
                 xgap=2,
@@ -1008,20 +1043,20 @@ def render_unit_economics(
             )
         )
 
-        # Highlight break-even boundary line where mathematically within plotted range
-        if hm["boundary_demand"]:
+        # Break-even boundary line (₹0 contribution)
+        if b_demand:
             fig_hm.add_trace(
                 go.Scatter(
-                    x=hm["boundary_demand"],
-                    y=hm["boundary_fee"],
+                    x=b_demand,
+                    y=b_fee,
                     mode="lines",
                     name="Break-even (₹0)",
                     line=dict(color=t["highlight"], width=2.5, dash="dash"),
-                    hovertemplate="Break-even: %{x:+.1f}% demand, +₹%{y:.2f} fee<extra></extra>",
+                    hovertemplate="Break-even: +%{x:.1f}% demand, +₹%{y:.2f} fee<extra></extra>",
                 )
             )
 
-        # Highlight current baseline cell (0% demand change, ₹0 extra fee)
+        # Highlight current baseline (0% demand growth, ₹0 additional fee)
         fig_hm.add_shape(
             type="rect",
             x0=-2.5,
@@ -1037,7 +1072,7 @@ def render_unit_economics(
             text="Baseline",
             showarrow=True,
             arrowhead=2,
-            ax=0,
+            ax=22,
             ay=-28,
             font=dict(size=10, color=t["text"]),
             bgcolor=t["elevated"],
@@ -1050,50 +1085,51 @@ def render_unit_economics(
         fig_hm.update_layout(
             margin=dict(l=12, r=12, t=26, b=16),
             xaxis=dict(
-                title="Demand change (%)",
-                tickvals=hm["demand_changes"],
+                title="Demand growth (%)",
+                tickvals=hm_demand_range,
                 ticktext=x_labels_hm,
             ),
             yaxis=dict(
                 title="Additional delivery fee / order",
-                tickvals=hm["fee_steps"],
+                tickvals=hm_fee_range,
                 ticktext=y_labels_hm,
             ),
         )
         st.plotly_chart(fig_hm, use_container_width=True, config={"displayModeBar": False})
 
-        # Dynamic summary callouts below heatmap
-        min_fee = hm["min_extra_fee_breakeven"]
-        min_growth = hm["min_demand_growth_breakeven_pct"]
-        fee_txt = f"+{format_inr(min_fee)}/order" if min_fee is not None else "N/A"
-        growth_txt = f"+{min_growth:.1f}%" if min_growth is not None else "N/A (non-positive VC)"
-        hm_c1, hm_c2, hm_c3 = st.columns([1.0, 1.0, 1.8], gap="medium")
-        hm_c1.markdown(
-            f'<div style="background:{t["elevated"]};border:1px solid {t["border"]};border-radius:12px;padding:12px 14px;">'
-            f'<div style="font-size:0.72rem;color:{t["text_muted"]};">Min extra fee at current demand</div>'
-            f'<div class="z-kpi-value" style="font-size:1.30rem;font-weight:700;color:{t["primary"]};margin-top:2px;">{fee_txt}</div></div>',
-            unsafe_allow_html=True,
-        )
-        hm_c2.markdown(
-            f'<div style="background:{t["elevated"]};border:1px solid {t["border"]};border-radius:12px;padding:12px 14px;">'
-            f'<div style="font-size:0.72rem;color:{t["text_muted"]};">Min demand growth at current fees</div>'
-            f'<div class="z-kpi-value" style="font-size:1.30rem;font-weight:700;color:{t["secondary"]};margin-top:2px;">{growth_txt}</div></div>',
-            unsafe_allow_html=True,
-        )
-        interp_txt = (
-            f"At baseline ({format_inr(hm['baseline_contrib'])}), reaching ₹0 contribution requires either "
-            f"**{fee_txt}** in added fees or **{growth_txt}** higher night demand—or a smaller combination of both along the dashed boundary."
-            if min_growth is not None
-            else "Variable contribution per order is non-positive in this slice, so demand growth alone cannot achieve break-even."
-        )
-        hm_c3.markdown(
-            f'<div style="background:{t["elevated"]};border:1px solid {t["border"]};border-radius:12px;padding:12px 14px;font-size:0.82rem;color:{t["text"]};line-height:1.42;">'
-            f'{interp_txt.replace("**", "")}</div>',
+        # Dynamic insight below chart for the selected demand growth slider
+        if min_tested_fee is None:
+            insight_html = (
+                f"At the selected demand growth (<strong>{d_pct:+d}%</strong>) with rider cost "
+                f"<strong>−{r_pct}%</strong> and fixed cost <strong>−{f_pct}%</strong>, "
+                f"none of the tested fees (₹0–₹25/order) reach break-even."
+            )
+            fee_badge = render_status_badge("> ₹25 needed", "negative", theme_name)
+        elif min_tested_fee == 0:
+            insight_html = (
+                f"At the selected demand growth (<strong>{d_pct:+d}%</strong>) with rider cost "
+                f"<strong>−{r_pct}%</strong> and fixed cost <strong>−{f_pct}%</strong>, "
+                f"night delivery breaks even with <strong>₹0</strong> additional delivery fee."
+            )
+            fee_badge = render_status_badge("₹0 min fee", "positive", theme_name)
+        else:
+            insight_html = (
+                f"At the selected demand growth (<strong>{d_pct:+d}%</strong>) with rider cost "
+                f"<strong>−{r_pct}%</strong> and fixed cost <strong>−{f_pct}%</strong>, "
+                f"the minimum tested fee required to break even is <strong>₹{min_tested_fee}/order</strong>."
+            )
+            fee_badge = render_status_badge(f"₹{min_tested_fee}/order min fee", "neutral", theme_name)
+
+        st.markdown(
+            f'<div style="background:{t["elevated"]};border:1px solid {t["border"]};border-radius:12px;'
+            f'padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;">'
+            f'<div style="font-size:0.84rem;color:{t["text"]};line-height:1.4;">{insight_html}</div>'
+            f'<div style="flex-shrink:0;">{fee_badge}</div></div>',
             unsafe_allow_html=True,
         )
         st.caption(
-            "Sensitivity analysis only — not a forecast. Demand and fee changes are independent scenario assumptions; "
-            "higher fees may reduce actual demand, and higher volume may require additional rider/store capacity."
+            "Assumption: additional delivery fees do not reduce customer demand (zero price elasticity). "
+            "This is a sensitivity analysis using the What-If Simulator formula, not a demand forecast."
         )
 
     # Centered guided navigation
