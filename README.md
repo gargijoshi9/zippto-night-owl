@@ -63,6 +63,27 @@ zippto-night-owl/
 └── tests/                         # Automated pytest suite (42 tests)
 ```
 
+## Enhancements
+
+- **Ask Night Owl (AI Data Assistant):** Floating owl assistant available on all dashboard pages. Uses the OpenRouter API (via the OpenAI-compatible Python SDK) for natural-language explanations while executing all numerical calculations deterministically in Python/SQL against verified datasets, with automatic fallback when no API key is configured. Never sends raw customer-level data to the LLM.
+- **Store Strategy Decision Engine:** Added on the Economics page below Store Profitability. Evaluates all 16 night-enabled stores against fixed overhead and break-even demand using proposed decision-support rules (`Maintain`, `Optimise`, `Restructure`, `Review Operations`), with city/action filters, sorting, and expandable formulas.
+- **Break-Even Sensitivity Heatmap:** Added directly below the What-If Simulator on the Economics page. Maps contribution across demand changes (`-20%` to `+50%`) and additional delivery fees (`₹0` to `₹25`), highlighting the baseline and break-even boundary.
+
+## OpenRouter Configuration (Optional)
+
+Ask Night Owl works out-of-the-box in verified local fallback mode without an API key. To enable OpenRouter-enhanced explanations:
+
+- **Local (`.env` or shell):**
+  ```bash
+  export OPENROUTER_API_KEY="your_openrouter_api_key"
+  export OPENROUTER_MODEL="openai/gpt-4o-mini"
+  ```
+- **Streamlit Community Cloud (`Settings → Secrets`):**
+  ```toml
+  OPENROUTER_API_KEY = "your_openrouter_api_key"
+  OPENROUTER_MODEL = "openai/gpt-4o-mini"
+  ```
+
 ## Installation & Running Locally
 
 ```bash

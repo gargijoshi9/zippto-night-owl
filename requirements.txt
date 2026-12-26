@@ -6,3 +6,4 @@ pyarrow>=26.0.1
 scipy>=1.18.1
 statsmodels>=0.15.0
 streamlit>=1.69.0
+openai>=1.0.0

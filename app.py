@@ -15,6 +15,7 @@ from src.dashboard_pages import (
     render_unit_economics,
 )
 from src.dashboard_utils import apply_order_filters, load_dashboard_data
+from src.ui.chatbot import render_ask_night_owl
 from src.ui.components import NAV_PAGES, render_horizontal_filters, render_top_nav
 from src.ui.landing import render_landing_page
 from src.ui.theme import inject_global_css
@@ -90,3 +91,6 @@ elif active_page == "Forecast":
     render_demand_forecast(data, theme_name=theme_name)
 elif active_page == "Data":
     render_data_quality_sql(data, theme_name=theme_name)
+
+# Floating Ask Night Owl AI Assistant (dashboard pages only)
+render_ask_night_owl(data, filters if is_filterable else None, theme_name=theme_name)
